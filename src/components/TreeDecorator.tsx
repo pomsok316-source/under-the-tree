@@ -98,7 +98,7 @@ export default function TreeDecorator({
     const dyPercent = ((e.clientY - dragRef.current.startClientY) / rect.height) * 100;
     setPos({
       x: Math.min(95, Math.max(5, dragRef.current.startX + dxPercent)),
-      y: Math.min(95, Math.max(10, dragRef.current.startY + dyPercent)),
+      y: Math.min(95, Math.max(1, dragRef.current.startY + dyPercent)),
     });
   }
 
