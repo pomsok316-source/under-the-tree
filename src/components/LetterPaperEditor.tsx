@@ -173,30 +173,35 @@ export default function LetterPaperEditor({
     setHasInk(false);
   }
 
-  // ---------- 배경 탭 시 선택 해제 ----------
+  // ---------- 배경 탭: 그 자리에 바로 글쓰기 ----------
   function handleStageBackgroundPointerDown(
     e: React.PointerEvent<HTMLDivElement>
   ) {
     if (e.target !== e.currentTarget) return;
-    setSelected(null);
-    setEditingTextId(null);
-  }
 
-  // ---------- 텍스트 ----------
-  function addTextBox() {
-    if (textBoxes.length >= MAX_TEXT_BOXES) return;
+    if (mode !== "select") {
+      setSelected(null);
+      setEditingTextId(null);
+      return;
+    }
+
+    const withoutEmpties = textBoxes.filter((box) => box.text.trim() !== "");
+    if (withoutEmpties.length !== textBoxes.length) {
+      setTextBoxes(withoutEmpties);
+    }
+    if (withoutEmpties.length >= MAX_TEXT_BOXES) return;
+
+    const point = toStagePoint(e.clientX, e.clientY);
+    const width = 220;
+    const height = 100;
+    const x = Math.min(STAGE_WIDTH - width, Math.max(0, point.x - width / 2));
+    const y = Math.min(STAGE_HEIGHT - height, Math.max(0, point.y - height / 2));
     const id = newId();
-    const box: TextBox = {
-      id,
-      x: STAGE_WIDTH / 2 - 120,
-      y: STAGE_HEIGHT / 2 - 55,
-      width: 240,
-      height: 110,
-      fontSize: 32,
-      color: theme.ink,
-      text: "",
-    };
-    setTextBoxes((prev) => [...prev, box]);
+
+    setTextBoxes([
+      ...withoutEmpties,
+      { id, x, y, width, height, fontSize: 30, color: theme.ink, text: "" },
+    ]);
     setSelected({ type: "text", id });
     setEditingTextId(id);
   }
@@ -402,11 +407,100 @@ export default function LetterPaperEditor({
         ))}
       </div>
 
+      {/* 도구 모음 */}
+      <div className="rounded-xl border border-white/15 bg-white/10 p-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMode("select")}
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+              mode === "select"
+                ? "bg-[var(--gold)] text-[var(--pine-dark)]"
+                : "bg-white/10 text-[var(--snow)]"
+            }`}
+          >
+            👆 이동/선택
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("pen");
+              setSelected(null);
+              setEditingTextId(null);
+            }}
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+              mode === "pen"
+                ? "bg-[var(--gold)] text-[var(--pine-dark)]"
+                : "bg-white/10 text-[var(--snow)]"
+            }`}
+          >
+            ✏️ 펜
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowStickerPicker((v) => !v)}
+            className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-[var(--snow)]"
+          >
+            🎀 스티커
+          </button>
+          {hasInk && (
+            <button
+              type="button"
+              onClick={clearInk}
+              className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-[var(--snow)]"
+            >
+              🧹 그림 지우기
+            </button>
+          )}
+        </div>
+
+        {mode === "pen" && (
+          <div className="mt-2 flex gap-2">
+            {PEN_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-label={`펜 색상 ${c}`}
+                onClick={() => setPenColor(c)}
+                className={`h-6 w-6 rounded-full border-2 ${
+                  penColor === c ? "border-[var(--gold)]" : "border-transparent"
+                }`}
+                style={{
+                  backgroundColor: c,
+                  boxShadow: c === "#ffffff" ? "inset 0 0 0 1px #ddd" : undefined,
+                }}
+              />
+            ))}
+          </div>
+        )}
+
+        {showStickerPicker && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {STICKERS.map((sticker) => (
+              <button
+                key={sticker}
+                type="button"
+                onClick={() => addSticker(sticker)}
+                className="rounded-lg bg-white/10 px-2 py-1 text-lg hover:bg-white/20"
+              >
+                {sticker}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <p className="text-center text-xs text-[var(--snow)]/50">
+        {mode === "pen"
+          ? "편지지 위를 손가락으로 그어서 그려보세요"
+          : "편지지를 탭하면 그 자리에 바로 글씨를 쓸 수 있어요"}
+      </p>
+
       {/* 편지지 스테이지 */}
       <div
         ref={outerRef}
         onPointerDown={handleStageBackgroundPointerDown}
-        className="relative w-full touch-none overflow-hidden rounded-2xl border border-black/10 shadow-xl"
+        className="relative mx-auto w-full max-w-[280px] touch-none overflow-hidden rounded-2xl border border-black/10 shadow-xl"
         style={{
           aspectRatio: `${STAGE_WIDTH} / ${STAGE_HEIGHT}`,
           background: `linear-gradient(135deg, ${theme.bgFrom}, ${theme.bgTo})`,
@@ -465,96 +559,6 @@ export default function LetterPaperEditor({
             onDelete={() => deleteSticker(sticker.id)}
           />
         ))}
-      </div>
-
-      {/* 도구 모음 */}
-      <div className="rounded-xl border border-white/15 bg-white/10 p-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setMode("select")}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-              mode === "select"
-                ? "bg-[var(--gold)] text-[var(--pine-dark)]"
-                : "bg-white/10 text-[var(--snow)]"
-            }`}
-          >
-            👆 이동/선택
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("pen");
-              setSelected(null);
-              setEditingTextId(null);
-            }}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-              mode === "pen"
-                ? "bg-[var(--gold)] text-[var(--pine-dark)]"
-                : "bg-white/10 text-[var(--snow)]"
-            }`}
-          >
-            ✏️ 펜
-          </button>
-          <button
-            type="button"
-            onClick={addTextBox}
-            className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-[var(--snow)]"
-          >
-            🔤 글자 추가
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowStickerPicker((v) => !v)}
-            className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-[var(--snow)]"
-          >
-            🎀 스티커
-          </button>
-          {hasInk && (
-            <button
-              type="button"
-              onClick={clearInk}
-              className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-[var(--snow)]"
-            >
-              🧹 그림 지우기
-            </button>
-          )}
-        </div>
-
-        {mode === "pen" && (
-          <div className="mt-2 flex gap-2">
-            {PEN_COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-label={`펜 색상 ${c}`}
-                onClick={() => setPenColor(c)}
-                className={`h-6 w-6 rounded-full border-2 ${
-                  penColor === c ? "border-[var(--gold)]" : "border-transparent"
-                }`}
-                style={{
-                  backgroundColor: c,
-                  boxShadow: c === "#ffffff" ? "inset 0 0 0 1px #ddd" : undefined,
-                }}
-              />
-            ))}
-          </div>
-        )}
-
-        {showStickerPicker && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {STICKERS.map((sticker) => (
-              <button
-                key={sticker}
-                type="button"
-                onClick={() => addSticker(sticker)}
-                className="rounded-lg bg-white/10 px-2 py-1 text-lg hover:bg-white/20"
-              >
-                {sticker}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {(clientError || state.status === "error") && (
