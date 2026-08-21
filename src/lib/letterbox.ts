@@ -1,0 +1,114 @@
+export type Letterbox = {
+  name: string;
+  token: string;
+  createdAt: FirebaseFirestore.Timestamp | null;
+};
+
+export type OrnamentSize = "sm" | "md" | "lg";
+
+export type Ornament =
+  | { type: "sticker"; sticker: string; x: number; y: number; size: OrnamentSize }
+  | { type: "drawing"; imageDataUrl: string; x: number; y: number; size: OrnamentSize };
+
+export type Letter = {
+  id: string;
+  senderName: string;
+  themeId: string;
+  imageDataUrl: string;
+  previewText: string;
+  ornament: Ornament | null;
+  createdAt: string | null;
+};
+
+export const ORNAMENT_STICKER_FONT_SIZE: Record<OrnamentSize, string> = {
+  sm: "1.25rem",
+  md: "1.75rem",
+  lg: "2.25rem",
+};
+
+export const ORNAMENT_DRAWING_PX: Record<OrnamentSize, number> = {
+  sm: 32,
+  md: 44,
+  lg: 60,
+};
+
+export const ORNAMENT_DRAWING_MIME_PREFIX = "data:image/png;base64,";
+export const ORNAMENT_DRAWING_MAX_BASE64_LENGTH = 150_000;
+
+export const SLUG_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
+export const TOKEN_ALPHABET =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+export const SLUG_LENGTH = 8;
+export const TOKEN_LENGTH = 32;
+
+export const NAME_MAX_LENGTH = 30;
+export const SENDER_NAME_MAX_LENGTH = 20;
+export const ANONYMOUS_SENDER_NAME = "이름 모를 산타";
+
+// 편지지 내부 좌표계 (실제 화면 크기와 무관하게 이 기준으로 배치/그리기 계산을 한다)
+export const STAGE_WIDTH = 600;
+export const STAGE_HEIGHT = 800;
+
+export type LetterTheme = {
+  id: string;
+  label: string;
+  bgFrom: string;
+  bgTo: string;
+  ink: string;
+  lined: boolean;
+};
+
+export const LETTER_THEMES: LetterTheme[] = [
+  {
+    id: "classic",
+    label: "클래식",
+    bgFrom: "#fffaf0",
+    bgTo: "#fbe9c8",
+    ink: "#3a2a12",
+    lined: true,
+  },
+  {
+    id: "gold",
+    label: "골드",
+    bgFrom: "#fdf3d8",
+    bgTo: "#eec97a",
+    ink: "#5b3f0a",
+    lined: false,
+  },
+  {
+    id: "night",
+    label: "밤하늘",
+    bgFrom: "#1c4a3a",
+    bgTo: "#0a2820",
+    ink: "#f5e6c4",
+    lined: false,
+  },
+  {
+    id: "candy",
+    label: "캔디",
+    bgFrom: "#fff5f5",
+    bgTo: "#f7c3c6",
+    ink: "#7a1f24",
+    lined: true,
+  },
+];
+
+export const DEFAULT_THEME_ID = LETTER_THEMES[0].id;
+
+export function getTheme(themeId: string | undefined): LetterTheme {
+  return (
+    LETTER_THEMES.find((theme) => theme.id === themeId) ?? LETTER_THEMES[0]
+  );
+}
+
+export const STICKERS = ["🎄", "🎁", "⛄", "❄️", "🕯️", "⭐", "🍬", "💌", "🔔", "🧦"];
+
+export const PEN_COLORS = ["#2b1d10", "#c1272d", "#123b2d", "#d9b45a", "#2f6fb3", "#ffffff"];
+
+export const MAX_TEXT_BOXES = 12;
+export const MAX_STICKERS = 20;
+export const TEXT_CONTENT_MAX_LENGTH = 300;
+
+export const LETTER_IMAGE_MIME_PREFIX = "data:image/png;base64,";
+export const LETTER_IMAGE_MAX_BASE64_LENGTH = 700_000;
+export const PREVIEW_TEXT_MAX_LENGTH = 200;
