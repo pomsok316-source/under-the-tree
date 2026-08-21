@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { sendLetterAction, type SendLetterState } from "@/app/actions";
 import GiftTreeScene from "./GiftTreeScene";
 import TreeDecorator from "./TreeDecorator";
@@ -8,28 +8,21 @@ import {
   DEFAULT_THEME_ID,
   LETTER_THEMES,
   MAX_STICKERS,
-  MAX_TEXT_BOXES,
+  MESSAGE_MAX_LENGTH,
   PEN_COLORS,
   STAGE_HEIGHT,
   STAGE_WIDTH,
   STICKERS,
-  TEXT_CONTENT_MAX_LENGTH,
   getTheme,
   type Ornament,
 } from "@/lib/letterbox";
 
 const initialState: SendLetterState = { status: "idle" };
 
-type TextBox = {
-  id: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  fontSize: number;
-  color: string;
-  text: string;
-};
+// 편지지 위에서 글씨가 실제로 놓이는 영역 (줄 간격도 배경의 줄무늬와 맞춘다)
+const MESSAGE_AREA = { x: 40, y: 90, width: 520, height: 680 };
+const MESSAGE_FONT_SIZE = 30;
+const MESSAGE_LINE_HEIGHT = 42;
 
 function stopPD(e: React.PointerEvent) {
   e.stopPropagation();
@@ -53,8 +46,6 @@ type StickerItem = {
   size: number;
   sticker: string;
 };
-
-type Selection = { type: "text" | "sticker"; id: string } | null;
 
 function newId() {
   return Math.random().toString(36).slice(2, 10);
@@ -102,14 +93,17 @@ export default function LetterPaperEditor({
   const [mode, setMode] = useState<"select" | "pen">("select");
   const [penColor, setPenColor] = useState(getTheme(DEFAULT_THEME_ID).ink);
   const [showStickerPicker, setShowStickerPicker] = useState(false);
-  const [textBoxes, setTextBoxes] = useState<TextBox[]>([]);
+  const [message, setMessage] = useState("");
   const [stickers, setStickers] = useState<StickerItem[]>([]);
-  const [selected, setSelected] = useState<Selection>(null);
-  const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null);
   const [hasInk, setHasInk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [clientError, setClientError] = useState<string | null>(null);
   const [attachedOrnament, setAttachedOrnament] = useState<Ornament | null>(null);
+  // 편지지는 항상 STAGE_WIDTH x STAGE_HEIGHT 고정 좌표계로 그려지고,
+  // 화면에 보이는 실제 크기에 맞춰 이 비율만큼 축소해서 렌더링한다.
+  // (요소 위치/드래그 계산이 화면 크기와 무관하게 항상 정확하도록)
+  const [scale, setScale] = useState(280 / STAGE_WIDTH);
 
   const theme = getTheme(themeId);
 
@@ -123,14 +117,24 @@ export default function LetterPaperEditor({
 
   const drawingStateRef = useRef<{ x: number; y: number } | null>(null);
 
+  useEffect(() => {
+    const el = outerRef.current;
+    if (!el) return;
+    const update = () => setScale(el.getBoundingClientRect().width / STAGE_WIDTH);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   function getScaleAndRect() {
     const rect = outerRef.current!.getBoundingClientRect();
     return { rect, scale: rect.width / STAGE_WIDTH };
   }
 
   function toStagePoint(clientX: number, clientY: number) {
-    const { rect, scale } = getScaleAndRect();
-    return { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale };
+    const { rect, scale: s } = getScaleAndRect();
+    return { x: (clientX - rect.left) / s, y: (clientY - rect.top) / s };
   }
 
   // ---------- 펜 그리기 ----------
@@ -173,49 +177,12 @@ export default function LetterPaperEditor({
     setHasInk(false);
   }
 
-  // ---------- 배경 탭: 그 자리에 바로 글쓰기 ----------
+  // ---------- 빈 곳 탭: 스티커 선택 해제 ----------
   function handleStageBackgroundPointerDown(
     e: React.PointerEvent<HTMLDivElement>
   ) {
     if (e.target !== e.currentTarget) return;
-
-    if (mode !== "select") {
-      setSelected(null);
-      setEditingTextId(null);
-      return;
-    }
-
-    const withoutEmpties = textBoxes.filter((box) => box.text.trim() !== "");
-    if (withoutEmpties.length !== textBoxes.length) {
-      setTextBoxes(withoutEmpties);
-    }
-    if (withoutEmpties.length >= MAX_TEXT_BOXES) return;
-
-    const point = toStagePoint(e.clientX, e.clientY);
-    const width = 220;
-    const height = 100;
-    const x = Math.min(STAGE_WIDTH - width, Math.max(0, point.x - width / 2));
-    const y = Math.min(STAGE_HEIGHT - height, Math.max(0, point.y - height / 2));
-    const id = newId();
-
-    setTextBoxes([
-      ...withoutEmpties,
-      { id, x, y, width, height, fontSize: 30, color: theme.ink, text: "" },
-    ]);
-    setSelected({ type: "text", id });
-    setEditingTextId(id);
-  }
-
-  function updateTextBox(id: string, patch: Partial<TextBox>) {
-    setTextBoxes((prev) =>
-      prev.map((box) => (box.id === id ? { ...box, ...patch } : box))
-    );
-  }
-
-  function deleteTextBox(id: string) {
-    setTextBoxes((prev) => prev.filter((box) => box.id !== id));
-    setSelected(null);
-    setEditingTextId(null);
+    setSelectedStickerId(null);
   }
 
   // ---------- 스티커 ----------
@@ -226,7 +193,7 @@ export default function LetterPaperEditor({
       ...prev,
       { id, x: STAGE_WIDTH / 2, y: STAGE_HEIGHT / 2, size: 90, sticker },
     ]);
-    setSelected({ type: "sticker", id });
+    setSelectedStickerId(id);
     setShowStickerPicker(false);
   }
 
@@ -238,17 +205,14 @@ export default function LetterPaperEditor({
 
   function deleteSticker(id: string) {
     setStickers((prev) => prev.filter((s) => s.id !== id));
-    setSelected(null);
+    setSelectedStickerId(null);
   }
 
   // ---------- 합성 & 전송 ----------
   async function handleSubmitClick() {
     setClientError(null);
 
-    const hasContent =
-      textBoxes.some((box) => box.text.trim().length > 0) ||
-      stickers.length > 0 ||
-      hasInk;
+    const hasContent = message.trim().length > 0 || stickers.length > 0 || hasInk;
 
     if (!hasContent) {
       setClientError("편지지에 글씨나 그림, 스티커 중 하나는 담아주세요.");
@@ -287,19 +251,22 @@ export default function LetterPaperEditor({
         ? getComputedStyle(fontProbeRef.current).fontFamily
         : "sans-serif";
       try {
-        await document.fonts.load(`32px ${fontFamily}`);
+        await document.fonts.load(`${MESSAGE_FONT_SIZE}px ${fontFamily}`);
       } catch {
         // 폰트 로드 실패 시 기본 폰트로 그대로 진행
       }
 
-      for (const box of textBoxes) {
-        if (!box.text.trim()) continue;
-        ctx.fillStyle = box.color;
-        ctx.font = `${box.fontSize}px ${fontFamily}`;
+      if (message.trim()) {
+        ctx.fillStyle = theme.ink;
+        ctx.font = `${MESSAGE_FONT_SIZE}px ${fontFamily}`;
         ctx.textBaseline = "top";
-        const lines = wrapText(ctx, box.text, box.width);
+        const lines = wrapText(ctx, message, MESSAGE_AREA.width);
         lines.forEach((line, i) => {
-          ctx.fillText(line, box.x, box.y + i * box.fontSize * 1.3);
+          ctx.fillText(
+            line,
+            MESSAGE_AREA.x,
+            MESSAGE_AREA.y + i * MESSAGE_LINE_HEIGHT
+          );
         });
       }
 
@@ -311,13 +278,9 @@ export default function LetterPaperEditor({
       }
 
       const dataUrl = canvas.toDataURL("image/png");
-      const previewText = textBoxes
-        .map((box) => box.text.trim())
-        .filter(Boolean)
-        .join(" ");
 
       if (imageInputRef.current) imageInputRef.current.value = dataUrl;
-      if (previewInputRef.current) previewInputRef.current.value = previewText;
+      if (previewInputRef.current) previewInputRef.current.value = message.trim();
       if (hasContentInputRef.current) hasContentInputRef.current.value = "true";
 
       formRef.current?.requestSubmit();
@@ -425,8 +388,7 @@ export default function LetterPaperEditor({
             type="button"
             onClick={() => {
               setMode("pen");
-              setSelected(null);
-              setEditingTextId(null);
+              setSelectedStickerId(null);
             }}
             className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
               mode === "pen"
@@ -493,72 +455,90 @@ export default function LetterPaperEditor({
       <p className="text-center text-xs text-[var(--snow)]/50">
         {mode === "pen"
           ? "편지지 위를 손가락으로 그어서 그려보세요"
-          : "편지지를 탭하면 그 자리에 바로 글씨를 쓸 수 있어요"}
+          : "편지지를 눌러서 바로 글씨를 써보세요"}
       </p>
 
       {/* 편지지 스테이지 */}
       <div
         ref={outerRef}
-        onPointerDown={handleStageBackgroundPointerDown}
         className="relative mx-auto w-full max-w-[280px] touch-none overflow-hidden rounded-2xl border border-black/10 shadow-xl"
         style={{
           aspectRatio: `${STAGE_WIDTH} / ${STAGE_HEIGHT}`,
           background: `linear-gradient(135deg, ${theme.bgFrom}, ${theme.bgTo})`,
         }}
       >
-        {theme.lined && (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0"
+        <div
+          onPointerDown={handleStageBackgroundPointerDown}
+          className="absolute left-0 top-0"
+          style={{
+            width: STAGE_WIDTH,
+            height: STAGE_HEIGHT,
+            transform: `scale(${scale})`,
+            transformOrigin: "top left",
+          }}
+        >
+          {theme.lined && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0"
+              style={{
+                backgroundImage:
+                  "repeating-linear-gradient(to bottom, transparent 0, transparent 41px, rgba(0,0,0,0.08) 42px)",
+                backgroundPosition: "0 90px",
+              }}
+            />
+          )}
+
+          <canvas
+            ref={canvasRef}
+            width={STAGE_WIDTH}
+            height={STAGE_HEIGHT}
+            onPointerDown={handleCanvasPointerDown}
+            onPointerMove={handleCanvasPointerMove}
+            onPointerUp={handleCanvasPointerUp}
+            onPointerLeave={handleCanvasPointerUp}
+            onPointerCancel={handleCanvasPointerUp}
+            className="absolute left-0 top-0"
             style={{
-              backgroundImage:
-                "repeating-linear-gradient(to bottom, transparent 0, transparent 41px, rgba(0,0,0,0.08) 42px)",
-              backgroundPosition: "0 90px",
+              width: STAGE_WIDTH,
+              height: STAGE_HEIGHT,
+              touchAction: "none",
+              pointerEvents: mode === "pen" ? "auto" : "none",
             }}
           />
-        )}
 
-        <canvas
-          ref={canvasRef}
-          width={STAGE_WIDTH}
-          height={STAGE_HEIGHT}
-          onPointerDown={handleCanvasPointerDown}
-          onPointerMove={handleCanvasPointerMove}
-          onPointerUp={handleCanvasPointerUp}
-          onPointerLeave={handleCanvasPointerUp}
-          onPointerCancel={handleCanvasPointerUp}
-          className="absolute inset-0 h-full w-full"
-          style={{ touchAction: "none", pointerEvents: mode === "pen" ? "auto" : "none" }}
-        />
-
-        {textBoxes.map((box) => (
-          <DraggableText
-            key={box.id}
-            box={box}
-            scaleRectOf={outerRef}
-            mode={mode}
-            selected={selected?.type === "text" && selected.id === box.id}
-            editing={editingTextId === box.id}
-            onSelect={() => setSelected({ type: "text", id: box.id })}
-            onStartEdit={() => setEditingTextId(box.id)}
-            onStopEdit={() => setEditingTextId(null)}
-            onChange={(patch) => updateTextBox(box.id, patch)}
-            onDelete={() => deleteTextBox(box.id)}
+          <textarea
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            onPointerDown={() => setSelectedStickerId(null)}
+            maxLength={MESSAGE_MAX_LENGTH}
+            placeholder={`${recipientName}님에게 편지를 적어보세요`}
+            className="font-heading absolute resize-none border-none bg-transparent outline-none placeholder:opacity-40"
+            style={{
+              left: MESSAGE_AREA.x,
+              top: MESSAGE_AREA.y,
+              width: MESSAGE_AREA.width,
+              height: MESSAGE_AREA.height,
+              fontSize: MESSAGE_FONT_SIZE,
+              lineHeight: `${MESSAGE_LINE_HEIGHT}px`,
+              color: theme.ink,
+              pointerEvents: mode === "pen" ? "none" : "auto",
+            }}
           />
-        ))}
 
-        {stickers.map((sticker) => (
-          <DraggableSticker
-            key={sticker.id}
-            item={sticker}
-            scaleRectOf={outerRef}
-            mode={mode}
-            selected={selected?.type === "sticker" && selected.id === sticker.id}
-            onSelect={() => setSelected({ type: "sticker", id: sticker.id })}
-            onChange={(patch) => updateSticker(sticker.id, patch)}
-            onDelete={() => deleteSticker(sticker.id)}
-          />
-        ))}
+          {stickers.map((sticker) => (
+            <DraggableSticker
+              key={sticker.id}
+              item={sticker}
+              scaleRectOf={outerRef}
+              mode={mode}
+              selected={selectedStickerId === sticker.id}
+              onSelect={() => setSelectedStickerId(sticker.id)}
+              onChange={(patch) => updateSticker(sticker.id, patch)}
+              onDelete={() => deleteSticker(sticker.id)}
+            />
+          ))}
+        </div>
       </div>
 
       {(clientError || state.status === "error") && (
@@ -583,205 +563,6 @@ export default function LetterPaperEditor({
         <input ref={previewInputRef} type="hidden" name="previewText" />
         <input ref={hasContentInputRef} type="hidden" name="hasContent" value="false" />
       </form>
-    </div>
-  );
-}
-
-function DraggableText({
-  box,
-  scaleRectOf,
-  mode,
-  selected,
-  editing,
-  onSelect,
-  onStartEdit,
-  onStopEdit,
-  onChange,
-  onDelete,
-}: {
-  box: TextBox;
-  scaleRectOf: React.RefObject<HTMLDivElement | null>;
-  mode: "select" | "pen";
-  selected: boolean;
-  editing: boolean;
-  onSelect: () => void;
-  onStartEdit: () => void;
-  onStopEdit: () => void;
-  onChange: (patch: Partial<TextBox>) => void;
-  onDelete: () => void;
-}) {
-  const dragRef = useRef<{
-    startClientX: number;
-    startClientY: number;
-    startX: number;
-    startY: number;
-    scale: number;
-  } | null>(null);
-  const resizeRef = useRef<{
-    startClientX: number;
-    startClientY: number;
-    startWidth: number;
-    startHeight: number;
-    scale: number;
-  } | null>(null);
-
-  function getScale() {
-    const rect = scaleRectOf.current!.getBoundingClientRect();
-    return rect.width / STAGE_WIDTH;
-  }
-
-  function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (mode !== "select" || editing) return;
-    e.preventDefault();
-    onSelect();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    lockPageScroll();
-    dragRef.current = {
-      startClientX: e.clientX,
-      startClientY: e.clientY,
-      startX: box.x,
-      startY: box.y,
-      scale: getScale(),
-    };
-  }
-
-  function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (!dragRef.current) return;
-    e.preventDefault();
-    const { startClientX, startClientY, startX, startY, scale } = dragRef.current;
-    const dx = (e.clientX - startClientX) / scale;
-    const dy = (e.clientY - startClientY) / scale;
-    onChange({ x: startX + dx, y: startY + dy });
-  }
-
-  function handlePointerUp() {
-    dragRef.current = null;
-    unlockPageScroll();
-  }
-
-  function handleResizeDown(e: React.PointerEvent<HTMLDivElement>) {
-    e.stopPropagation();
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    lockPageScroll();
-    resizeRef.current = {
-      startClientX: e.clientX,
-      startClientY: e.clientY,
-      startWidth: box.width,
-      startHeight: box.height,
-      scale: getScale(),
-    };
-  }
-
-  function handleResizeMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (!resizeRef.current) return;
-    e.preventDefault();
-    const { startClientX, startClientY, startWidth, startHeight, scale } = resizeRef.current;
-    const dx = (e.clientX - startClientX) / scale;
-    const dy = (e.clientY - startClientY) / scale;
-    const width = Math.min(520, Math.max(80, startWidth + dx));
-    const height = Math.min(520, Math.max(40, startHeight + dy));
-    onChange({ width: Math.round(width), height: Math.round(height) });
-  }
-
-  function handleResizeUp() {
-    resizeRef.current = null;
-    unlockPageScroll();
-  }
-
-  function adjustFontSize(delta: number) {
-    const next = Math.min(72, Math.max(14, box.fontSize + delta));
-    onChange({ fontSize: next });
-  }
-
-  return (
-    <div
-      className="absolute"
-      style={{
-        left: box.x,
-        top: box.y,
-        width: box.width,
-        height: box.height,
-        touchAction: "none",
-        pointerEvents: mode === "pen" ? "none" : "auto",
-      }}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerLeave={handlePointerUp}
-      onPointerCancel={handlePointerUp}
-    >
-      {editing ? (
-        <textarea
-          autoFocus
-          value={box.text}
-          maxLength={TEXT_CONTENT_MAX_LENGTH}
-          onChange={(e) => onChange({ text: e.target.value })}
-          onBlur={onStopEdit}
-          className="font-heading w-full resize-none rounded border-2 border-dashed border-[var(--holly)] bg-white/70 p-1 leading-[1.3] outline-none"
-          style={{ fontSize: box.fontSize, color: box.color, height: box.height }}
-        />
-      ) : (
-        <div
-          onDoubleClick={() => mode === "select" && onStartEdit()}
-          className={`font-heading h-full w-full whitespace-pre-wrap break-words leading-[1.3] ${
-            selected ? "outline-dashed outline-2 outline-[var(--holly)]" : ""
-          } ${box.text ? "" : "opacity-40"}`}
-          style={{ fontSize: box.fontSize, color: box.color }}
-        >
-          {box.text || "빈 글상자 (더블탭해서 입력)"}
-        </div>
-      )}
-
-      {selected && !editing && (
-        <>
-          <div className="absolute -top-9 left-0 flex w-full items-center justify-between gap-1">
-            <button
-              type="button"
-              onPointerDown={stopPD}
-              onClick={onStartEdit}
-              className="rounded-full bg-[var(--pine-dark)] px-2 py-0.5 text-xs whitespace-nowrap text-white"
-            >
-              ✏️ 편집
-            </button>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onPointerDown={stopPD}
-                onClick={() => adjustFontSize(-4)}
-                className="h-6 w-6 rounded-full bg-white/90 text-xs font-bold text-[var(--pine-dark)]"
-              >
-                A−
-              </button>
-              <button
-                type="button"
-                onPointerDown={stopPD}
-                onClick={() => adjustFontSize(4)}
-                className="h-6 w-6 rounded-full bg-white/90 text-xs font-bold text-[var(--pine-dark)]"
-              >
-                A+
-              </button>
-            </div>
-            <button
-              type="button"
-              onPointerDown={stopPD}
-              onClick={onDelete}
-              className="rounded-full bg-[var(--holly)] px-2 py-0.5 text-xs text-white"
-            >
-              ✕
-            </button>
-          </div>
-          <div
-            onPointerDown={handleResizeDown}
-            onPointerMove={handleResizeMove}
-            onPointerUp={handleResizeUp}
-            onPointerLeave={handleResizeUp}
-            onPointerCancel={handleResizeUp}
-            className="absolute -bottom-2 -right-2 h-5 w-5 cursor-nwse-resize rounded-full border-2 border-white bg-[var(--gold)]"
-            style={{ touchAction: "none" }}
-          />
-        </>
-      )}
     </div>
   );
 }
@@ -840,7 +621,10 @@ function DraggableSticker({
     const { startClientX, startClientY, startX, startY, scale } = dragRef.current;
     const dx = (e.clientX - startClientX) / scale;
     const dy = (e.clientY - startClientY) / scale;
-    onChange({ x: startX + dx, y: startY + dy });
+    const half = item.size / 2;
+    const nextX = Math.min(STAGE_WIDTH - half, Math.max(half, startX + dx));
+    const nextY = Math.min(STAGE_HEIGHT - half, Math.max(half, startY + dy));
+    onChange({ x: nextX, y: nextY });
   }
 
   function handlePointerUp() {

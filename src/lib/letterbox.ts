@@ -105,9 +105,8 @@ export const STICKERS = ["🎄", "🎁", "⛄", "❄️", "🕯️", "⭐", "�
 
 export const PEN_COLORS = ["#2b1d10", "#c1272d", "#123b2d", "#d9b45a", "#2f6fb3", "#ffffff"];
 
-export const MAX_TEXT_BOXES = 12;
 export const MAX_STICKERS = 20;
-export const TEXT_CONTENT_MAX_LENGTH = 300;
+export const MESSAGE_MAX_LENGTH = 600;
 
 export const LETTER_IMAGE_MIME_PREFIX = "data:image/png;base64,";
 export const LETTER_IMAGE_MAX_BASE64_LENGTH = 700_000;
