@@ -35,6 +35,17 @@ function stopPD(e: React.PointerEvent) {
   e.stopPropagation();
 }
 
+// 모바일에서 그림을 그리거나 요소를 드래그하는 동안 페이지 자체가
+// 같이 스크롤되지 않도록, 터치가 지속되는 동안 body 스크롤을 잠근다.
+// (touch-action:none만으로는 일부 모바일 브라우저/인앱 브라우저에서
+// 스크롤이 완전히 막히지 않는 경우가 있어 보조 수단으로 사용한다.)
+function lockPageScroll() {
+  document.body.style.overflow = "hidden";
+}
+function unlockPageScroll() {
+  document.body.style.overflow = "";
+}
+
 type StickerItem = {
   id: string;
   x: number;
@@ -125,12 +136,15 @@ export default function LetterPaperEditor({
   // ---------- 펜 그리기 ----------
   function handleCanvasPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     if (mode !== "pen") return;
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    lockPageScroll();
     drawingStateRef.current = toStagePoint(e.clientX, e.clientY);
   }
 
   function handleCanvasPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
     if (mode !== "pen" || !drawingStateRef.current) return;
+    e.preventDefault();
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) return;
     const to = toStagePoint(e.clientX, e.clientY);
@@ -148,6 +162,7 @@ export default function LetterPaperEditor({
 
   function handleCanvasPointerUp() {
     drawingStateRef.current = null;
+    unlockPageScroll();
   }
 
   function clearInk() {
@@ -417,6 +432,7 @@ export default function LetterPaperEditor({
           onPointerMove={handleCanvasPointerMove}
           onPointerUp={handleCanvasPointerUp}
           onPointerLeave={handleCanvasPointerUp}
+          onPointerCancel={handleCanvasPointerUp}
           className="absolute inset-0 h-full w-full"
           style={{ touchAction: "none", pointerEvents: mode === "pen" ? "auto" : "none" }}
         />
@@ -612,8 +628,10 @@ function DraggableText({
 
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
     if (mode !== "select" || editing) return;
+    e.preventDefault();
     onSelect();
     e.currentTarget.setPointerCapture(e.pointerId);
+    lockPageScroll();
     dragRef.current = {
       startClientX: e.clientX,
       startClientY: e.clientY,
@@ -625,6 +643,7 @@ function DraggableText({
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!dragRef.current) return;
+    e.preventDefault();
     const { startClientX, startClientY, startX, startY, scale } = dragRef.current;
     const dx = (e.clientX - startClientX) / scale;
     const dy = (e.clientY - startClientY) / scale;
@@ -633,11 +652,14 @@ function DraggableText({
 
   function handlePointerUp() {
     dragRef.current = null;
+    unlockPageScroll();
   }
 
   function handleResizeDown(e: React.PointerEvent<HTMLDivElement>) {
     e.stopPropagation();
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    lockPageScroll();
     resizeRef.current = {
       startClientX: e.clientX,
       startClientY: e.clientY,
@@ -649,6 +671,7 @@ function DraggableText({
 
   function handleResizeMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!resizeRef.current) return;
+    e.preventDefault();
     const { startClientX, startClientY, startWidth, startHeight, scale } = resizeRef.current;
     const dx = (e.clientX - startClientX) / scale;
     const dy = (e.clientY - startClientY) / scale;
@@ -659,6 +682,7 @@ function DraggableText({
 
   function handleResizeUp() {
     resizeRef.current = null;
+    unlockPageScroll();
   }
 
   function adjustFontSize(delta: number) {
@@ -681,6 +705,7 @@ function DraggableText({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}
+      onPointerCancel={handlePointerUp}
     >
       {editing ? (
         <textarea
@@ -747,6 +772,7 @@ function DraggableText({
             onPointerMove={handleResizeMove}
             onPointerUp={handleResizeUp}
             onPointerLeave={handleResizeUp}
+            onPointerCancel={handleResizeUp}
             className="absolute -bottom-2 -right-2 h-5 w-5 cursor-nwse-resize rounded-full border-2 border-white bg-[var(--gold)]"
             style={{ touchAction: "none" }}
           />
@@ -791,8 +817,10 @@ function DraggableSticker({
 
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
     if (mode !== "select") return;
+    e.preventDefault();
     onSelect();
     e.currentTarget.setPointerCapture(e.pointerId);
+    lockPageScroll();
     dragRef.current = {
       startClientX: e.clientX,
       startClientY: e.clientY,
@@ -804,6 +832,7 @@ function DraggableSticker({
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!dragRef.current) return;
+    e.preventDefault();
     const { startClientX, startClientY, startX, startY, scale } = dragRef.current;
     const dx = (e.clientX - startClientX) / scale;
     const dy = (e.clientY - startClientY) / scale;
@@ -812,16 +841,20 @@ function DraggableSticker({
 
   function handlePointerUp() {
     dragRef.current = null;
+    unlockPageScroll();
   }
 
   function handleResizeDown(e: React.PointerEvent<HTMLDivElement>) {
     e.stopPropagation();
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    lockPageScroll();
     resizeRef.current = { startClientY: e.clientY, startSize: item.size, scale: getScale() };
   }
 
   function handleResizeMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!resizeRef.current) return;
+    e.preventDefault();
     const { startClientY, startSize, scale } = resizeRef.current;
     const dy = (e.clientY - startClientY) / scale;
     const next = Math.min(220, Math.max(30, startSize + dy * 0.8));
@@ -830,6 +863,7 @@ function DraggableSticker({
 
   function handleResizeUp() {
     resizeRef.current = null;
+    unlockPageScroll();
   }
 
   return (
@@ -849,6 +883,7 @@ function DraggableSticker({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}
+      onPointerCancel={handlePointerUp}
     >
       <span className="select-none leading-none">{item.sticker}</span>
 
@@ -867,6 +902,7 @@ function DraggableSticker({
             onPointerMove={handleResizeMove}
             onPointerUp={handleResizeUp}
             onPointerLeave={handleResizeUp}
+            onPointerCancel={handleResizeUp}
             className="absolute -bottom-2 -right-2 h-5 w-5 cursor-nwse-resize rounded-full border-2 border-white bg-[var(--gold)]"
             style={{ touchAction: "none" }}
           />

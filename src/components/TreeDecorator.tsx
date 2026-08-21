@@ -19,6 +19,15 @@ type Content =
   | { type: "sticker"; sticker: string }
   | { type: "drawing"; imageDataUrl: string };
 
+// 모바일에서 그림을 그리거나 장식을 드래그하는 동안 페이지가 같이
+// 스크롤되지 않도록 터치가 지속되는 동안 body 스크롤을 잠근다.
+function lockPageScroll() {
+  document.body.style.overflow = "hidden";
+}
+function unlockPageScroll() {
+  document.body.style.overflow = "";
+}
+
 export default function TreeDecorator({
   slug,
   letterId,
@@ -70,7 +79,9 @@ export default function TreeDecorator({
 
   function handlePreviewPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     if (!content) return;
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    lockPageScroll();
     dragRef.current = {
       startClientX: e.clientX,
       startClientY: e.clientY,
@@ -81,6 +92,7 @@ export default function TreeDecorator({
 
   function handlePreviewPointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (!dragRef.current || !previewRef.current) return;
+    e.preventDefault();
     const rect = previewRef.current.getBoundingClientRect();
     const dxPercent = ((e.clientX - dragRef.current.startClientX) / rect.width) * 100;
     const dyPercent = ((e.clientY - dragRef.current.startClientY) / rect.height) * 100;
@@ -92,6 +104,7 @@ export default function TreeDecorator({
 
   function handlePreviewPointerUp() {
     dragRef.current = null;
+    unlockPageScroll();
   }
 
   function toCanvasPoint(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -103,12 +116,15 @@ export default function TreeDecorator({
   }
 
   function handleDrawDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    lockPageScroll();
     drawingStateRef.current = toCanvasPoint(e);
   }
 
   function handleDrawMove(e: React.PointerEvent<HTMLCanvasElement>) {
     if (!drawingStateRef.current) return;
+    e.preventDefault();
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) return;
     const to = toCanvasPoint(e);
@@ -126,6 +142,7 @@ export default function TreeDecorator({
 
   function handleDrawUp() {
     drawingStateRef.current = null;
+    unlockPageScroll();
   }
 
   function clearDrawing() {
@@ -193,6 +210,7 @@ export default function TreeDecorator({
         onPointerMove={handlePreviewPointerMove}
         onPointerUp={handlePreviewPointerUp}
         onPointerLeave={handlePreviewPointerUp}
+        onPointerCancel={handlePreviewPointerUp}
         className="relative mx-auto mt-4 w-56 touch-none sm:w-64"
       >
         <DecoratedTree ornaments={existingOrnaments}>
@@ -288,6 +306,7 @@ export default function TreeDecorator({
             onPointerMove={handleDrawMove}
             onPointerUp={handleDrawUp}
             onPointerLeave={handleDrawUp}
+            onPointerCancel={handleDrawUp}
             className="touch-none rounded-lg border border-white/20 bg-white"
             style={{ width: 160, height: 160 }}
           />
