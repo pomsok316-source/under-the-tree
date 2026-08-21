@@ -189,6 +189,7 @@ export default function LetterPaperEditor({
   function addSticker(sticker: string) {
     if (stickers.length >= MAX_STICKERS) return;
     const id = newId();
+    setMode("select");
     setStickers((prev) => [
       ...prev,
       { id, x: STAGE_WIDTH / 2, y: STAGE_HEIGHT / 2, size: 90, sticker },
@@ -389,6 +390,7 @@ export default function LetterPaperEditor({
             onClick={() => {
               setMode("pen");
               setSelectedStickerId(null);
+              setShowStickerPicker(false);
             }}
             className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
               mode === "pen"
@@ -400,7 +402,10 @@ export default function LetterPaperEditor({
           </button>
           <button
             type="button"
-            onClick={() => setShowStickerPicker((v) => !v)}
+            onClick={() => {
+              setMode("select");
+              setShowStickerPicker((v) => !v);
+            }}
             className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-[var(--snow)]"
           >
             🎀 스티커
