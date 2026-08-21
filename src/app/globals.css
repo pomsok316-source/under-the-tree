@@ -14,8 +14,13 @@
   --font-body: var(--font-body);
 }
 
+html {
+  overscroll-behavior-y: none;
+}
+
 body {
   min-height: 100dvh;
+  overscroll-behavior-y: none;
   background: radial-gradient(
       ellipse at top,
       var(--pine) 0%,

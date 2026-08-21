@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getDb } from "@/lib/firebaseAdmin";
 import LetterPaperEditor from "@/components/LetterPaperEditor";
+import KakaoBrowserNotice from "@/components/KakaoBrowserNotice";
 
 export default async function WriteLetterPage({
   params,
@@ -28,6 +29,7 @@ export default async function WriteLetterPage({
       </p>
 
       <div className="mt-8 w-full">
+        <KakaoBrowserNotice />
         <LetterPaperEditor slug={slug} recipientName={name} />
       </div>
 
