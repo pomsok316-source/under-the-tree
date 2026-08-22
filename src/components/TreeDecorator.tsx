@@ -45,7 +45,6 @@ export default function TreeDecorator({
     decorateTreeAction,
     initialState
   );
-  const [skipped, setSkipped] = useState(false);
   const [pickMode, setPickMode] = useState<"sticker" | "draw" | null>(null);
   const [content, setContent] = useState<Content | null>(null);
   const [pos, setPos] = useState({ x: 50, y: 45 });
@@ -183,10 +182,6 @@ export default function TreeDecorator({
     if (yInputRef.current) yInputRef.current.value = String(roundedY);
     if (sizeInputRef.current) sizeInputRef.current.value = size;
     formRef.current?.requestSubmit();
-  }
-
-  if (skipped) {
-    return null;
   }
 
   if (state.status === "success") {
@@ -420,16 +415,6 @@ export default function TreeDecorator({
           {state.error}
         </p>
       )}
-
-      <div className="mt-3 text-center">
-        <button
-          type="button"
-          onClick={() => setSkipped(true)}
-          className="text-xs text-[var(--snow)]/40 underline underline-offset-4"
-        >
-          꾸미지 않고 넘어가기
-        </button>
-      </div>
 
       <form ref={formRef} action={formAction} className="hidden">
         <input type="hidden" name="slug" value={slug} />

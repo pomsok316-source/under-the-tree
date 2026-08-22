@@ -294,9 +294,28 @@ export default function LetterPaperEditor({
   }
 
   if (state.status === "success") {
-    const treeOrnaments = attachedOrnament
-      ? [...state.ornaments, attachedOrnament]
-      : state.ornaments;
+    if (!attachedOrnament) {
+      // 편지 전송 직후엔 트리 꾸미기를 바로 이어서 하도록, 스크롤 없이 화면에 바로 보이게 한다.
+      return (
+        <div className="rounded-2xl border border-[var(--gold)]/40 bg-white/5 p-6 text-center">
+          <p className="font-heading text-2xl text-[var(--snow)]">
+            편지가 트리 밑에 놓였어요 🎁
+          </p>
+          <p className="mt-1 text-sm text-[var(--snow)]/70">
+            {recipientName}님이 열어볼 때까지 비밀로 남아있을 거예요.
+          </p>
+          <TreeDecorator
+            slug={slug}
+            letterId={state.newLetterId}
+            existingOrnaments={state.ornaments}
+            onDecorated={setAttachedOrnament}
+            recommendedOrnament={recommendedOrnament}
+          />
+        </div>
+      );
+    }
+
+    const treeOrnaments = [...state.ornaments, attachedOrnament];
 
     return (
       <div className="rounded-2xl border border-[var(--gold)]/40 bg-white/5 p-6 text-center">
@@ -315,19 +334,9 @@ export default function LetterPaperEditor({
           />
         </div>
 
-        {attachedOrnament ? (
-          <p className="mt-4 text-sm text-[var(--gold)]">
-            트리에 장식을 달았어요! 🎄✨ 위 트리에서 바로 확인할 수 있어요.
-          </p>
-        ) : (
-          <TreeDecorator
-            slug={slug}
-            letterId={state.newLetterId}
-            existingOrnaments={state.ornaments}
-            onDecorated={setAttachedOrnament}
-            recommendedOrnament={recommendedOrnament}
-          />
-        )}
+        <p className="mt-4 text-sm text-[var(--gold)]">
+          트리에 장식을 달았어요! 🎄✨ 위 트리에서 바로 확인할 수 있어요.
+        </p>
       </div>
     );
   }
