@@ -103,7 +103,24 @@ export function getTheme(themeId: string | undefined): LetterTheme {
 
 export const STICKERS = ["🎄", "🎁", "⛄", "❄️", "🕯️", "⭐", "🍬", "💌", "🔔", "🧦"];
 
-export const PEN_COLORS = ["#2b1d10", "#c1272d", "#123b2d", "#d9b45a", "#2f6fb3", "#ffffff"];
+export const PEN_COLORS = [
+  "#2b1d10",
+  "#000000",
+  "#ffffff",
+  "#c1272d",
+  "#e0631e",
+  "#d9b45a",
+  "#f2d31e",
+  "#3fa34d",
+  "#123b2d",
+  "#2f6fb3",
+  "#1c9ab8",
+  "#6a3fb3",
+  "#a13fb3",
+  "#d64a9c",
+  "#8a5a3a",
+  "#8a8f98",
+];
 
 export const MAX_STICKERS = 20;
 export const MESSAGE_MAX_LENGTH = 600;

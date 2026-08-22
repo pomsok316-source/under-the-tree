@@ -90,7 +90,7 @@ export default function LetterPaperEditor({
   );
 
   const [themeId, setThemeId] = useState(DEFAULT_THEME_ID);
-  const [mode, setMode] = useState<"select" | "pen">("select");
+  const [mode, setMode] = useState<"select" | "pen" | "eraser">("select");
   const [penColor, setPenColor] = useState(getTheme(DEFAULT_THEME_ID).ink);
   const [showStickerPicker, setShowStickerPicker] = useState(false);
   const [message, setMessage] = useState("");
@@ -137,9 +137,9 @@ export default function LetterPaperEditor({
     return { x: (clientX - rect.left) / s, y: (clientY - rect.top) / s };
   }
 
-  // ---------- 펜 그리기 ----------
+  // ---------- 펜 그리기 / 지우개 ----------
   function handleCanvasPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
-    if (mode !== "pen") return;
+    if (mode !== "pen" && mode !== "eraser") return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     lockPageScroll();
@@ -147,13 +147,14 @@ export default function LetterPaperEditor({
   }
 
   function handleCanvasPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
-    if (mode !== "pen" || !drawingStateRef.current) return;
+    if ((mode !== "pen" && mode !== "eraser") || !drawingStateRef.current) return;
     e.preventDefault();
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) return;
     const to = toStagePoint(e.clientX, e.clientY);
+    ctx.globalCompositeOperation = mode === "eraser" ? "destination-out" : "source-over";
     ctx.strokeStyle = penColor;
-    ctx.lineWidth = 6;
+    ctx.lineWidth = mode === "eraser" ? 28 : 6;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.beginPath();
@@ -161,7 +162,7 @@ export default function LetterPaperEditor({
     ctx.lineTo(to.x, to.y);
     ctx.stroke();
     drawingStateRef.current = to;
-    setHasInk(true);
+    if (mode === "pen") setHasInk(true);
   }
 
   function handleCanvasPointerUp() {
@@ -403,6 +404,21 @@ export default function LetterPaperEditor({
           <button
             type="button"
             onClick={() => {
+              setMode("eraser");
+              setSelectedStickerId(null);
+              setShowStickerPicker(false);
+            }}
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+              mode === "eraser"
+                ? "bg-[var(--gold)] text-[var(--pine-dark)]"
+                : "bg-white/10 text-[var(--snow)]"
+            }`}
+          >
+            🧽 지우개
+          </button>
+          <button
+            type="button"
+            onClick={() => {
               setMode("select");
               setShowStickerPicker((v) => !v);
             }}
@@ -460,7 +476,9 @@ export default function LetterPaperEditor({
       <p className="text-center text-xs text-[var(--snow)]/50">
         {mode === "pen"
           ? "편지지 위를 손가락으로 그어서 그려보세요"
-          : "편지지를 눌러서 바로 글씨를 써보세요"}
+          : mode === "eraser"
+            ? "지우고 싶은 부분을 손가락으로 문질러보세요"
+            : "편지지를 눌러서 바로 글씨를 써보세요"}
       </p>
 
       {/* 편지지 스테이지 */}
@@ -508,7 +526,7 @@ export default function LetterPaperEditor({
               width: STAGE_WIDTH,
               height: STAGE_HEIGHT,
               touchAction: "none",
-              pointerEvents: mode === "pen" ? "auto" : "none",
+              pointerEvents: mode === "pen" || mode === "eraser" ? "auto" : "none",
             }}
           />
 
@@ -527,7 +545,7 @@ export default function LetterPaperEditor({
               fontSize: MESSAGE_FONT_SIZE,
               lineHeight: `${MESSAGE_LINE_HEIGHT}px`,
               color: theme.ink,
-              pointerEvents: mode === "pen" ? "none" : "auto",
+              pointerEvents: mode === "select" ? "auto" : "none",
             }}
           />
 
@@ -583,7 +601,7 @@ function DraggableSticker({
 }: {
   item: StickerItem;
   scaleRectOf: React.RefObject<HTMLDivElement | null>;
-  mode: "select" | "pen";
+  mode: "select" | "pen" | "eraser";
   selected: boolean;
   onSelect: () => void;
   onChange: (patch: Partial<StickerItem>) => void;
@@ -669,7 +687,7 @@ function DraggableSticker({
         height: item.size,
         fontSize: item.size * 0.8,
         touchAction: "none",
-        pointerEvents: mode === "pen" ? "none" : "auto",
+        pointerEvents: mode === "select" ? "auto" : "none",
         outline: selected ? "2px dashed var(--holly)" : undefined,
       }}
       onPointerDown={handlePointerDown}

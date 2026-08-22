@@ -10,6 +10,7 @@ function formatDate(value: unknown): string {
   const date = timestamp?.toDate?.();
   if (!date) return "";
   return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
     month: "long",
     day: "numeric",
     hour: "2-digit",

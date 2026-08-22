@@ -49,6 +49,7 @@ export default function TreeDecorator({
   const [pos, setPos] = useState({ x: 50, y: 45 });
   const [size, setSize] = useState<OrnamentSize>("md");
   const [penColor, setPenColor] = useState(PEN_COLORS[0]);
+  const [isErasing, setIsErasing] = useState(false);
   const [hasDrawnAnything, setHasDrawnAnything] = useState(false);
 
   const previewRef = useRef<HTMLDivElement>(null);
@@ -128,8 +129,9 @@ export default function TreeDecorator({
     const ctx = canvasRef.current?.getContext("2d");
     if (!ctx) return;
     const to = toCanvasPoint(e);
+    ctx.globalCompositeOperation = isErasing ? "destination-out" : "source-over";
     ctx.strokeStyle = penColor;
-    ctx.lineWidth = 8;
+    ctx.lineWidth = isErasing ? 20 : 8;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.beginPath();
@@ -310,14 +312,17 @@ export default function TreeDecorator({
             className="touch-none rounded-lg border border-white/20 bg-white"
             style={{ width: 160, height: 160 }}
           />
-          <div className="mt-2 flex gap-1.5">
+          <div className="mt-2 flex flex-wrap justify-center gap-1.5">
             {PEN_COLORS.map((c) => (
               <button
                 key={c}
                 type="button"
-                onClick={() => setPenColor(c)}
+                onClick={() => {
+                  setPenColor(c);
+                  setIsErasing(false);
+                }}
                 className={`h-5 w-5 rounded-full border-2 ${
-                  penColor === c ? "border-[var(--gold)]" : "border-transparent"
+                  !isErasing && penColor === c ? "border-[var(--gold)]" : "border-transparent"
                 }`}
                 style={{
                   backgroundColor: c,
@@ -329,10 +334,21 @@ export default function TreeDecorator({
           <div className="mt-2 flex gap-2">
             <button
               type="button"
+              onClick={() => setIsErasing((v) => !v)}
+              className={`rounded-lg px-3 py-1 text-xs font-medium ${
+                isErasing
+                  ? "bg-[var(--gold)] text-[var(--pine-dark)]"
+                  : "bg-white/10 text-[var(--snow)]"
+              }`}
+            >
+              🧽 지우개
+            </button>
+            <button
+              type="button"
               onClick={clearDrawing}
               className="rounded-lg bg-white/10 px-3 py-1 text-xs text-[var(--snow)]"
             >
-              지우기
+              전체 지우기
             </button>
             <button
               type="button"
