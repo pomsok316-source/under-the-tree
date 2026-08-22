@@ -3,13 +3,17 @@ import Link from "next/link";
 import { getDb } from "@/lib/firebaseAdmin";
 import LetterPaperEditor from "@/components/LetterPaperEditor";
 import KakaoBrowserNotice from "@/components/KakaoBrowserNotice";
+import { DECORATIONS_BY_ID } from "@/lib/compatibility";
 
 export default async function WriteLetterPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ rec?: string }>;
 }) {
   const { slug } = await params;
+  const { rec } = await searchParams;
 
   const snap = await getDb().collection("letterboxes").doc(slug).get();
   if (!snap.exists) {
@@ -17,6 +21,9 @@ export default async function WriteLetterPage({
   }
 
   const { name } = snap.data() as { name: string };
+  const recommendedOrnament = rec && DECORATIONS_BY_ID[rec]
+    ? { emoji: DECORATIONS_BY_ID[rec].emoji, label: DECORATIONS_BY_ID[rec].label }
+    : null;
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col items-center px-4 py-10 sm:px-6">
@@ -30,7 +37,11 @@ export default async function WriteLetterPage({
 
       <div className="mt-8 w-full">
         <KakaoBrowserNotice />
-        <LetterPaperEditor slug={slug} recipientName={name} />
+        <LetterPaperEditor
+          slug={slug}
+          recipientName={name}
+          recommendedOrnament={recommendedOrnament}
+        />
       </div>
 
       <Link

@@ -1,7 +1,13 @@
+import type { AnswerKey, TraitKey } from "./traits";
+
 export type Letterbox = {
   name: string;
   token: string;
   createdAt: FirebaseFirestore.Timestamp | null;
+  // 크리스마스 성향 테스트 결과 (없으면 이 기능이 생기기 전에 만들어진 편지함)
+  answers?: AnswerKey[];
+  traits?: Record<TraitKey, number>;
+  typeId?: string;
 };
 
 export type OrnamentSize = "sm" | "md" | "lg";
@@ -101,7 +107,26 @@ export function getTheme(themeId: string | undefined): LetterTheme {
   );
 }
 
-export const STICKERS = ["🎄", "🎁", "⛄", "❄️", "🕯️", "⭐", "🍬", "💌", "🔔", "🧦"];
+export const STICKERS = [
+  "🎄",
+  "🎁",
+  "⛄",
+  "❄️",
+  "🕯️",
+  "⭐",
+  "🍬",
+  "💌",
+  "🔔",
+  "🧦",
+  "🎆",
+  "🎀",
+  "🧳",
+  "❤️",
+  "✨",
+  "🎶",
+  "📸",
+  "🍪",
+];
 
 export const PEN_COLORS = [
   "#2b1d10",

@@ -50,8 +50,15 @@ export default async function LetterboxLandingPage({
       </div>
 
       <Link
+        href={`/to/${slug}/match`}
+        className="mt-8 w-full rounded-xl border border-[var(--gold)]/50 bg-white/10 px-4 py-3 text-center font-semibold text-[var(--snow)] transition hover:bg-white/15"
+      >
+        🎄 {name}님과 크리스마스 궁합 보기
+      </Link>
+
+      <Link
         href={`/to/${slug}/write`}
-        className="mt-8 w-full rounded-xl bg-[var(--holly)] px-4 py-3 text-center font-semibold text-white transition hover:bg-[var(--holly-dark)]"
+        className="mt-3 w-full rounded-xl bg-[var(--holly)] px-4 py-3 text-center font-semibold text-white transition hover:bg-[var(--holly-dark)]"
       >
         🎁 나도 선물 보내기
       </Link>

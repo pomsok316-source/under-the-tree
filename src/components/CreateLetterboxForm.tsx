@@ -1,16 +1,28 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { createLetterboxAction, type CreateLetterboxState } from "@/app/actions";
 import CopyableLink from "./CopyableLink";
+import PersonalityTest from "./PersonalityTest";
+import TypeResultCard from "./TypeResultCard";
+import { resolveResult, type AnswerKey } from "@/lib/traits";
 
 const initialState: CreateLetterboxState = { status: "idle" };
+
+type Step = "intro" | "test" | "result" | "name";
 
 export default function CreateLetterboxForm() {
   const [state, formAction, pending] = useActionState(
     createLetterboxAction,
     initialState
   );
+  const [step, setStep] = useState<Step>("intro");
+  const [answers, setAnswers] = useState<AnswerKey[] | null>(null);
+
+  function handleTestComplete(next: AnswerKey[]) {
+    setAnswers(next);
+    setStep("result");
+  }
 
   if (state.status === "success") {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
@@ -38,24 +50,60 @@ export default function CreateLetterboxForm() {
   }
 
   return (
-    <form action={formAction} className="space-y-3">
-      <input
-        name="name"
-        placeholder="당신의 이름을 알려주세요"
-        maxLength={30}
-        required
-        className="w-full rounded-xl border border-white/20 bg-white/95 px-4 py-3 text-[var(--pine-dark)] placeholder:text-[var(--pine-dark)]/40 focus:outline-none focus:ring-2 focus:ring-[var(--gold)]"
-      />
-      {state.status === "error" && (
-        <p className="text-sm text-red-300">{state.error}</p>
+    <div className="space-y-4">
+      {step === "intro" && (
+        <div className="text-center">
+          <p className="text-sm text-[var(--snow)]/80">
+            편지함을 만들기 전에, 짧은 크리스마스 성향 테스트부터 해볼까요?
+          </p>
+          <button
+            type="button"
+            onClick={() => setStep("test")}
+            className="mt-4 w-full rounded-xl bg-[var(--holly)] px-4 py-3 font-semibold text-white transition hover:bg-[var(--holly-dark)]"
+          >
+            🎄 나의 크리스마스 성향 테스트 시작하기
+          </button>
+        </div>
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="w-full rounded-xl bg-[var(--holly)] px-4 py-3 font-semibold text-white transition hover:bg-[var(--holly-dark)] disabled:opacity-60"
-      >
-        {pending ? "트리를 세우는 중..." : "내 편지함 만들기"}
-      </button>
-    </form>
+
+      {step === "test" && <PersonalityTest onComplete={handleTestComplete} />}
+
+      {step === "result" && answers && (
+        <div className="space-y-4">
+          <TypeResultCard typeId={resolveResult(answers).typeId} />
+          <button
+            type="button"
+            onClick={() => setStep("name")}
+            className="w-full rounded-xl bg-[var(--holly)] px-4 py-3 font-semibold text-white transition hover:bg-[var(--holly-dark)]"
+          >
+            내 편지함 만들기
+          </button>
+        </div>
+      )}
+
+      {step === "name" && answers && (
+        <form action={formAction} className="space-y-3">
+          <input type="hidden" name="answers" value={answers.join(",")} readOnly />
+          <input
+            name="name"
+            placeholder="당신의 이름을 알려주세요"
+            maxLength={30}
+            required
+            autoFocus
+            className="w-full rounded-xl border border-white/20 bg-white/95 px-4 py-3 text-[var(--pine-dark)] placeholder:text-[var(--pine-dark)]/40 focus:outline-none focus:ring-2 focus:ring-[var(--gold)]"
+          />
+          {state.status === "error" && (
+            <p className="text-sm text-red-300">{state.error}</p>
+          )}
+          <button
+            type="submit"
+            disabled={pending}
+            className="w-full rounded-xl bg-[var(--holly)] px-4 py-3 font-semibold text-white transition hover:bg-[var(--holly-dark)] disabled:opacity-60"
+          >
+            {pending ? "트리를 세우는 중..." : "내 편지함 만들기"}
+          </button>
+        </form>
+      )}
+    </div>
   );
 }

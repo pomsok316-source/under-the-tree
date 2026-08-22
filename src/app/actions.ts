@@ -22,6 +22,8 @@ import {
   type Ornament,
   type OrnamentSize,
 } from "@/lib/letterbox";
+import { isValidAnswerSet, resolveResult, type AnswerKey } from "@/lib/traits";
+import { computeCompatibility, type CompatibilityResult } from "@/lib/compatibility";
 
 const generateSlug = customAlphabet(SLUG_ALPHABET, SLUG_LENGTH);
 const generateToken = customAlphabet(TOKEN_ALPHABET, TOKEN_LENGTH);
@@ -36,6 +38,7 @@ export async function createLetterboxAction(
   formData: FormData
 ): Promise<CreateLetterboxState> {
   const name = String(formData.get("name") ?? "").trim();
+  const answers = String(formData.get("answers") ?? "").split(",") as AnswerKey[];
 
   if (!name) {
     return { status: "error", error: "이름을 입력해주세요." };
@@ -46,6 +49,11 @@ export async function createLetterboxAction(
       error: `이름은 ${NAME_MAX_LENGTH}자 이내로 입력해주세요.`,
     };
   }
+  if (!isValidAnswerSet(answers)) {
+    return { status: "error", error: "성향 테스트를 먼저 완료해주세요." };
+  }
+
+  const { scores, typeId } = resolveResult(answers);
 
   const db = getDb();
   const letterboxes = db.collection("letterboxes");
@@ -60,6 +68,9 @@ export async function createLetterboxAction(
     name,
     token,
     createdAt: FieldValue.serverTimestamp(),
+    answers,
+    traits: scores,
+    typeId,
   });
 
   return { status: "success", slug, token, name };
@@ -214,4 +225,59 @@ export async function decorateTreeAction(
   await letterRef.update({ ornament });
 
   return { status: "success" };
+}
+
+export type CompatibilityDisplayResult = CompatibilityResult & {
+  recipientName: string;
+  friendTypeId: string;
+};
+
+export type CompatibilityState =
+  | { status: "idle" }
+  | { status: "error"; error: string }
+  | { status: "success"; result: CompatibilityDisplayResult };
+
+export async function computeCompatibilityAction(
+  _prevState: CompatibilityState,
+  formData: FormData
+): Promise<CompatibilityState> {
+  const slug = String(formData.get("slug") ?? "").trim();
+  const friendAnswers = String(formData.get("answers") ?? "").split(",") as AnswerKey[];
+
+  if (!slug) {
+    return { status: "error", error: "잘못된 요청입니다." };
+  }
+  if (!isValidAnswerSet(friendAnswers)) {
+    return { status: "error", error: "테스트를 먼저 완료해주세요." };
+  }
+
+  const db = getDb();
+  const boxSnap = await db.collection("letterboxes").doc(slug).get();
+  if (!boxSnap.exists) {
+    return { status: "error", error: "존재하지 않는 편지함입니다." };
+  }
+
+  const box = boxSnap.data() as {
+    name: string;
+    answers?: AnswerKey[];
+    traits?: Record<string, number>;
+  };
+
+  if (!box.answers || !box.traits) {
+    return {
+      status: "error",
+      error: "이 편지함은 아직 궁합 테스트를 지원하지 않아요.",
+    };
+  }
+
+  const ownerAnswers = box.answers;
+  const ownerScores = box.traits as Parameters<typeof computeCompatibility>[0];
+  const { scores: friendScores, typeId: friendTypeId } = resolveResult(friendAnswers);
+
+  const result = computeCompatibility(ownerScores, friendScores, ownerAnswers, friendAnswers);
+
+  return {
+    status: "success",
+    result: { ...result, recipientName: box.name, friendTypeId },
+  };
 }

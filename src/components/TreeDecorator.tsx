@@ -33,11 +33,13 @@ export default function TreeDecorator({
   letterId,
   existingOrnaments,
   onDecorated,
+  recommendedOrnament = null,
 }: {
   slug: string;
   letterId: string;
   existingOrnaments: Ornament[];
   onDecorated: (ornament: Ornament) => void;
+  recommendedOrnament?: { emoji: string; label: string } | null;
 }) {
   const [state, formAction, submitting] = useActionState(
     decorateTreeAction,
@@ -254,6 +256,16 @@ export default function TreeDecorator({
         <p className="mt-1 text-center text-xs text-[var(--snow)]/50">
           손가락으로 드래그해서 위치를 옮겨보세요
         </p>
+      )}
+
+      {!content && recommendedOrnament && (
+        <button
+          type="button"
+          onClick={() => setContent({ type: "sticker", sticker: recommendedOrnament.emoji })}
+          className="mx-auto mt-4 flex items-center gap-2 rounded-xl border border-[var(--gold)]/60 bg-[var(--gold)]/15 px-4 py-2 text-sm font-medium text-[var(--snow)]"
+        >
+          ✨ 추천 장식: {recommendedOrnament.emoji} {recommendedOrnament.label} 바로 달기
+        </button>
       )}
 
       {!content && (

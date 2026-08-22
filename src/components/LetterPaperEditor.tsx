@@ -80,9 +80,11 @@ function wrapText(
 export default function LetterPaperEditor({
   slug,
   recipientName,
+  recommendedOrnament = null,
 }: {
   slug: string;
   recipientName: string;
+  recommendedOrnament?: { emoji: string; label: string } | null;
 }) {
   const [state, formAction, pending] = useActionState(
     sendLetterAction,
@@ -323,6 +325,7 @@ export default function LetterPaperEditor({
             letterId={state.newLetterId}
             existingOrnaments={state.ornaments}
             onDecorated={setAttachedOrnament}
+            recommendedOrnament={recommendedOrnament}
           />
         )}
       </div>
