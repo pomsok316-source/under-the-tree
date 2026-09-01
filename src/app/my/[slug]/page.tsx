@@ -4,6 +4,7 @@ import { getDb } from "@/lib/firebaseAdmin";
 import CopyableLink from "@/components/CopyableLink";
 import GiftTreeScene from "@/components/GiftTreeScene";
 import type { Letter } from "@/lib/letterbox";
+import { getChristmasCountdown, isLetterUnlocked } from "@/lib/christmas";
 
 function formatDate(value: unknown): string {
   const timestamp = value as { toDate?: () => Date } | undefined;
@@ -62,18 +63,29 @@ export default async function ManageLetterboxPage({
     .orderBy("createdAt", "desc")
     .get();
 
+  const unlocked = isLetterUnlocked();
+
   const letters: Letter[] = lettersSnap.docs.map((doc) => {
     const data = doc.data();
     return {
       id: doc.id,
       senderName: data.senderName,
       themeId: data.themeId ?? "classic",
-      imageDataUrl: data.imageDataUrl,
-      previewText: data.previewText ?? "",
+      // 편지 내용은 크리스마스 전까지 서버에서부터 아예 내려보내지 않는다
+      // (클라이언트 devtools로도 미리 볼 수 없도록).
+      imageDataUrl: unlocked ? data.imageDataUrl : "",
+      previewText: unlocked ? (data.previewText ?? "") : "",
       ornament: data.ornament ?? null,
       createdAt: formatDate(data.createdAt),
     };
   });
+
+  const { days, hours, minutes } = getChristmasCountdown();
+  const unlockHint = unlocked
+    ? undefined
+    : days > 0
+      ? `크리스마스 당일 자정(00:00)에 열어볼 수 있어요. (D-${days})`
+      : `크리스마스 당일 자정(00:00)에 열어볼 수 있어요. (${hours}시간 ${minutes}분 남음)`;
 
   const origin =
     process.env.NEXT_PUBLIC_SITE_URL ??
@@ -92,6 +104,9 @@ export default async function ManageLetterboxPage({
             ? `${letters.length}통의 편지가 도착했어요`
             : "아직 도착한 편지가 없어요"}
         </p>
+        {letters.length > 0 && !unlocked && (
+          <p className="mt-1 text-sm text-[var(--gold)]">🔒 {unlockHint}</p>
+        )}
       </div>
 
       <div className="mt-6">
@@ -108,6 +123,8 @@ export default async function ManageLetterboxPage({
           letters={letters}
           interactive
           emptyHint="아직 도착한 선물이 없어요. 링크를 친구에게 공유해보세요!"
+          lettersLocked={!unlocked}
+          unlockHint={unlockHint}
         />
       </div>
     </main>

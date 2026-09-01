@@ -18,6 +18,8 @@ export default function GiftTreeScene({
   letters,
   highlightLastAsNew = false,
   emptyHint = "아직 놓인 선물이 없어요.",
+  lettersLocked = false,
+  unlockHint,
 }: {
   count: number;
   themeIds: string[];
@@ -26,6 +28,9 @@ export default function GiftTreeScene({
   letters?: Letter[];
   highlightLastAsNew?: boolean;
   emptyHint?: string;
+  // true면 편지 내용은 아직 공개하지 않고, 열어보려 할 때 안내만 보여준다.
+  lettersLocked?: boolean;
+  unlockHint?: string;
 }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const openLetter =
@@ -70,7 +75,34 @@ export default function GiftTreeScene({
         {interactive && count > 0 ? " · 눌러서 열어보세요" : ""}
       </p>
 
-      {interactive && openLetter && (
+      {interactive && openLetter && lettersLocked && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
+          onClick={() => setOpenIndex(null)}
+        >
+          <div
+            className="animate-modal-pop w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-4xl">🔒</p>
+            <p className="font-heading mt-2 text-xl text-[var(--pine-dark)]">
+              아직 열어볼 수 없어요
+            </p>
+            <p className="mt-1 text-sm text-[var(--pine-dark)]/70">
+              {unlockHint ?? "크리스마스 당일 자정(00:00)에 열어볼 수 있어요."}
+            </p>
+            <button
+              type="button"
+              onClick={() => setOpenIndex(null)}
+              className="mt-4 rounded-full bg-[var(--pine-dark)] px-4 py-1.5 text-sm text-white"
+            >
+              닫기
+            </button>
+          </div>
+        </div>
+      )}
+
+      {interactive && openLetter && !lettersLocked && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
           onClick={() => setOpenIndex(null)}

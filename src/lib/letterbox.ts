@@ -150,6 +150,11 @@ export const PEN_COLORS = [
 export const MAX_STICKERS = 20;
 export const MESSAGE_MAX_LENGTH = 600;
 
-export const LETTER_IMAGE_MIME_PREFIX = "data:image/png;base64,";
-export const LETTER_IMAGE_MAX_BASE64_LENGTH = 700_000;
+// 편지 전체 이미지는 배경이 항상 불투명하게 채워지므로 투명도가 필요 없어
+// JPEG로 내보낸다 (같은 그림 기준으로 PNG보다 훨씬 용량이 작다).
+export const LETTER_IMAGE_MIME_PREFIX = "data:image/jpeg;base64,";
+// Firestore 문서 하나의 최대 크기(1MiB)를 넘지 않도록, 같은 문서에 함께
+// 저장되는 트리 장식 그림(ORNAMENT_DRAWING_MAX_BASE64_LENGTH)과 기타 필드를
+// 감안한 안전 마진을 두고 정했다.
+export const LETTER_IMAGE_MAX_BASE64_LENGTH = 850_000;
 export const PREVIEW_TEXT_MAX_LENGTH = 200;

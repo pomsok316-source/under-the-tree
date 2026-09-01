@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Gaegu, Noto_Sans_KR } from "next/font/google";
 import Snowfall from "@/components/Snowfall";
+import ChristmasCountdown from "@/components/ChristmasCountdown";
 import "./globals.css";
 
 const heading = Gaegu({
@@ -27,7 +28,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ko" className={`${heading.variable} ${body.variable} h-full`}>
       <body className="relative min-h-full">
         <Snowfall />
-        <div className="relative z-10">{children}</div>
+        <div className="relative z-10">
+          <ChristmasCountdown />
+          {children}
+        </div>
       </body>
     </html>
   );

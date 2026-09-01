@@ -92,7 +92,8 @@ export default function LetterPaperEditor({
   );
 
   const [themeId, setThemeId] = useState(DEFAULT_THEME_ID);
-  const [mode, setMode] = useState<"select" | "pen" | "eraser">("select");
+  const [drawModalOpen, setDrawModalOpen] = useState(false);
+  const [drawTool, setDrawTool] = useState<"pen" | "eraser">("pen");
   const [penColor, setPenColor] = useState(getTheme(DEFAULT_THEME_ID).ink);
   const [showStickerPicker, setShowStickerPicker] = useState(false);
   const [message, setMessage] = useState("");
@@ -106,11 +107,18 @@ export default function LetterPaperEditor({
   // 화면에 보이는 실제 크기에 맞춰 이 비율만큼 축소해서 렌더링한다.
   // (요소 위치/드래그 계산이 화면 크기와 무관하게 항상 정확하도록)
   const [scale, setScale] = useState(280 / STAGE_WIDTH);
+  // 그림 팝업 안에서 편지지를 얼마나 확대해 보여줄지 (사용 가능한 화면 크기에 맞춰 계산됨)
+  const [modalScale, setModalScale] = useState(0);
 
   const theme = getTheme(themeId);
 
   const outerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // 실제 그림 데이터를 담고 있는, 화면에 그려지지 않는 저장용 캔버스.
+  // 편지지 위 미리보기 캔버스와 그림 팝업의 캔버스가 모두 이 데이터를 공유한다.
+  const inkRef = useRef<HTMLCanvasElement | null>(null);
+  const modalCanvasRef = useRef<HTMLCanvasElement>(null);
+  const modalAreaRef = useRef<HTMLDivElement>(null);
   const fontProbeRef = useRef<HTMLSpanElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -129,54 +137,118 @@ export default function LetterPaperEditor({
     return () => observer.disconnect();
   }, []);
 
-  function getScaleAndRect() {
-    const rect = outerRef.current!.getBoundingClientRect();
-    return { rect, scale: rect.width / STAGE_WIDTH };
+  // 그림 팝업이 열려있는 동안에는 한 번만 스크롤을 잠그고, 닫힐 때 한 번만
+  // 풀어준다. (스트로크마다 잠갔다 풀었다 하면 스크롤바가 계속 나타났다
+  // 사라졌다 해서 화면이 흔들린다.)
+  useEffect(() => {
+    if (!drawModalOpen) return;
+    lockPageScroll();
+    return () => unlockPageScroll();
+  }, [drawModalOpen]);
+
+  // 팝업을 열 때 기존에 그려둔 그림을 팝업 캔버스에 옮겨온다.
+  useEffect(() => {
+    if (!drawModalOpen) return;
+    const modalCanvas = modalCanvasRef.current;
+    const modalCtx = modalCanvas?.getContext("2d");
+    if (!modalCanvas || !modalCtx) return;
+    modalCtx.clearRect(0, 0, modalCanvas.width, modalCanvas.height);
+    if (inkRef.current) modalCtx.drawImage(inkRef.current, 0, 0);
+  }, [drawModalOpen]);
+
+  // 그림 팝업이 화면에 꽉 차게 보이도록, 사용 가능한 영역에 맞춘 배율을 구한다.
+  useEffect(() => {
+    if (!drawModalOpen) return;
+    const el = modalAreaRef.current;
+    if (!el) return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      setModalScale(Math.min(rect.width / STAGE_WIDTH, rect.height / STAGE_HEIGHT));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [drawModalOpen]);
+
+  function getInk(): HTMLCanvasElement {
+    if (!inkRef.current) {
+      const canvas = document.createElement("canvas");
+      canvas.width = STAGE_WIDTH;
+      canvas.height = STAGE_HEIGHT;
+      inkRef.current = canvas;
+    }
+    return inkRef.current;
   }
 
-  function toStagePoint(clientX: number, clientY: number) {
-    const { rect, scale: s } = getScaleAndRect();
+  // 저장용 그림 데이터를 편지지 위 미리보기 캔버스에 반영한다.
+  function syncPreview() {
+    const preview = canvasRef.current;
+    const ctx = preview?.getContext("2d");
+    if (!preview || !ctx) return;
+    ctx.clearRect(0, 0, preview.width, preview.height);
+    if (inkRef.current) ctx.drawImage(inkRef.current, 0, 0);
+  }
+
+  // ---------- 펜 그리기 / 지우개 (팝업) ----------
+  function openDrawModal(tool: "pen" | "eraser") {
+    setDrawTool(tool);
+    setSelectedStickerId(null);
+    setShowStickerPicker(false);
+    setDrawModalOpen(true);
+  }
+
+  function closeDrawModal() {
+    setDrawModalOpen(false);
+    syncPreview();
+  }
+
+  function toModalStagePoint(clientX: number, clientY: number) {
+    const rect = modalCanvasRef.current!.getBoundingClientRect();
+    const s = rect.width / STAGE_WIDTH;
     return { x: (clientX - rect.left) / s, y: (clientY - rect.top) / s };
   }
 
-  // ---------- 펜 그리기 / 지우개 ----------
-  function handleCanvasPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
-    if (mode !== "pen" && mode !== "eraser") return;
+  function handleModalPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
-    lockPageScroll();
-    drawingStateRef.current = toStagePoint(e.clientX, e.clientY);
+    drawingStateRef.current = toModalStagePoint(e.clientX, e.clientY);
   }
 
-  function handleCanvasPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
-    if ((mode !== "pen" && mode !== "eraser") || !drawingStateRef.current) return;
+  function handleModalPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!drawingStateRef.current) return;
     e.preventDefault();
-    const ctx = canvasRef.current?.getContext("2d");
-    if (!ctx) return;
-    const to = toStagePoint(e.clientX, e.clientY);
-    ctx.globalCompositeOperation = mode === "eraser" ? "destination-out" : "source-over";
-    ctx.strokeStyle = penColor;
-    ctx.lineWidth = mode === "eraser" ? 28 : 6;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    ctx.moveTo(drawingStateRef.current.x, drawingStateRef.current.y);
-    ctx.lineTo(to.x, to.y);
-    ctx.stroke();
+    const to = toModalStagePoint(e.clientX, e.clientY);
+    const from = drawingStateRef.current;
+    const ink = getInk();
+    for (const ctx of [modalCanvasRef.current?.getContext("2d"), ink.getContext("2d")]) {
+      if (!ctx) continue;
+      ctx.globalCompositeOperation = drawTool === "eraser" ? "destination-out" : "source-over";
+      ctx.strokeStyle = penColor;
+      ctx.lineWidth = drawTool === "eraser" ? 28 : 6;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+    }
     drawingStateRef.current = to;
-    if (mode === "pen") setHasInk(true);
+    if (drawTool === "pen") setHasInk(true);
   }
 
-  function handleCanvasPointerUp() {
+  function handleModalPointerUp() {
     drawingStateRef.current = null;
-    unlockPageScroll();
   }
 
   function clearInk() {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const ink = getInk();
+    ink.getContext("2d")?.clearRect(0, 0, ink.width, ink.height);
+    syncPreview();
+    const modalCanvas = modalCanvasRef.current;
+    if (modalCanvas) {
+      modalCanvas.getContext("2d")?.clearRect(0, 0, modalCanvas.width, modalCanvas.height);
+    }
     setHasInk(false);
   }
 
@@ -192,7 +264,6 @@ export default function LetterPaperEditor({
   function addSticker(sticker: string) {
     if (stickers.length >= MAX_STICKERS) return;
     const id = newId();
-    setMode("select");
     setStickers((prev) => [
       ...prev,
       { id, x: STAGE_WIDTH / 2, y: STAGE_HEIGHT / 2, size: 90, sticker },
@@ -247,8 +318,8 @@ export default function LetterPaperEditor({
         }
       }
 
-      if (canvasRef.current) {
-        ctx.drawImage(canvasRef.current, 0, 0);
+      if (inkRef.current) {
+        ctx.drawImage(inkRef.current, 0, 0);
       }
 
       const fontFamily = fontProbeRef.current
@@ -281,7 +352,9 @@ export default function LetterPaperEditor({
         ctx.fillText(sticker.sticker, sticker.x, sticker.y);
       }
 
-      const dataUrl = canvas.toDataURL("image/png");
+      // 배경이 항상 불투명하게 채워지므로 JPEG로 내보내면 같은 그림도
+      // PNG보다 훨씬 작은 용량으로 저장할 수 있다.
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
 
       if (imageInputRef.current) imageInputRef.current.value = dataUrl;
       if (previewInputRef.current) previewInputRef.current.value = message.trim();
@@ -389,51 +462,21 @@ export default function LetterPaperEditor({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setMode("select")}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-              mode === "select"
-                ? "bg-[var(--gold)] text-[var(--pine-dark)]"
-                : "bg-white/10 text-[var(--snow)]"
-            }`}
+            onClick={() => openDrawModal("pen")}
+            className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-[var(--snow)]"
           >
-            👆 이동/선택
+            ✏️ 펜으로 그리기
           </button>
           <button
             type="button"
-            onClick={() => {
-              setMode("pen");
-              setSelectedStickerId(null);
-              setShowStickerPicker(false);
-            }}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-              mode === "pen"
-                ? "bg-[var(--gold)] text-[var(--pine-dark)]"
-                : "bg-white/10 text-[var(--snow)]"
-            }`}
-          >
-            ✏️ 펜
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("eraser");
-              setSelectedStickerId(null);
-              setShowStickerPicker(false);
-            }}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-              mode === "eraser"
-                ? "bg-[var(--gold)] text-[var(--pine-dark)]"
-                : "bg-white/10 text-[var(--snow)]"
-            }`}
+            onClick={() => openDrawModal("eraser")}
+            className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-[var(--snow)]"
           >
             🧽 지우개
           </button>
           <button
             type="button"
-            onClick={() => {
-              setMode("select");
-              setShowStickerPicker((v) => !v);
-            }}
+            onClick={() => setShowStickerPicker((v) => !v)}
             className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-[var(--snow)]"
           >
             🎀 스티커
@@ -448,26 +491,6 @@ export default function LetterPaperEditor({
             </button>
           )}
         </div>
-
-        {mode === "pen" && (
-          <div className="mt-2 flex gap-2">
-            {PEN_COLORS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-label={`펜 색상 ${c}`}
-                onClick={() => setPenColor(c)}
-                className={`h-6 w-6 rounded-full border-2 ${
-                  penColor === c ? "border-[var(--gold)]" : "border-transparent"
-                }`}
-                style={{
-                  backgroundColor: c,
-                  boxShadow: c === "#ffffff" ? "inset 0 0 0 1px #ddd" : undefined,
-                }}
-              />
-            ))}
-          </div>
-        )}
 
         {showStickerPicker && (
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -486,11 +509,7 @@ export default function LetterPaperEditor({
       </div>
 
       <p className="text-center text-xs text-[var(--snow)]/50">
-        {mode === "pen"
-          ? "편지지 위를 손가락으로 그어서 그려보세요"
-          : mode === "eraser"
-            ? "지우고 싶은 부분을 손가락으로 문질러보세요"
-            : "편지지를 눌러서 바로 글씨를 써보세요"}
+        편지지를 눌러서 바로 글씨를 써보세요 · 그림은 펜/지우개 버튼을 눌러 그려보세요
       </p>
 
       {/* 편지지 스테이지 */}
@@ -528,17 +547,11 @@ export default function LetterPaperEditor({
             ref={canvasRef}
             width={STAGE_WIDTH}
             height={STAGE_HEIGHT}
-            onPointerDown={handleCanvasPointerDown}
-            onPointerMove={handleCanvasPointerMove}
-            onPointerUp={handleCanvasPointerUp}
-            onPointerLeave={handleCanvasPointerUp}
-            onPointerCancel={handleCanvasPointerUp}
             className="absolute left-0 top-0"
             style={{
               width: STAGE_WIDTH,
               height: STAGE_HEIGHT,
-              touchAction: "none",
-              pointerEvents: mode === "pen" || mode === "eraser" ? "auto" : "none",
+              pointerEvents: "none",
             }}
           />
 
@@ -557,7 +570,6 @@ export default function LetterPaperEditor({
               fontSize: MESSAGE_FONT_SIZE,
               lineHeight: `${MESSAGE_LINE_HEIGHT}px`,
               color: theme.ink,
-              pointerEvents: mode === "select" ? "auto" : "none",
             }}
           />
 
@@ -566,7 +578,6 @@ export default function LetterPaperEditor({
               key={sticker.id}
               item={sticker}
               scaleRectOf={outerRef}
-              mode={mode}
               selected={selectedStickerId === sticker.id}
               onSelect={() => setSelectedStickerId(sticker.id)}
               onChange={(patch) => updateSticker(sticker.id, patch)}
@@ -575,6 +586,153 @@ export default function LetterPaperEditor({
           ))}
         </div>
       </div>
+
+      {drawModalOpen && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-black/85 p-3">
+          <div className="flex flex-wrap items-center justify-center gap-2 pb-3">
+            <button
+              type="button"
+              onClick={() => setDrawTool("pen")}
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+                drawTool === "pen"
+                  ? "bg-[var(--gold)] text-[var(--pine-dark)]"
+                  : "bg-white/10 text-[var(--snow)]"
+              }`}
+            >
+              ✏️ 펜
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawTool("eraser")}
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+                drawTool === "eraser"
+                  ? "bg-[var(--gold)] text-[var(--pine-dark)]"
+                  : "bg-white/10 text-[var(--snow)]"
+              }`}
+            >
+              🧽 지우개
+            </button>
+            {hasInk && (
+              <button
+                type="button"
+                onClick={clearInk}
+                className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-[var(--snow)]"
+              >
+                🧹 전체 지우기
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={closeDrawModal}
+              className="rounded-lg bg-[var(--pine-dark)] px-4 py-1.5 text-sm font-semibold text-white"
+            >
+              완료
+            </button>
+          </div>
+
+          {drawTool === "pen" && (
+            <div className="flex flex-wrap justify-center gap-2 pb-3">
+              {PEN_COLORS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={`펜 색상 ${c}`}
+                  onClick={() => setPenColor(c)}
+                  className={`h-7 w-7 rounded-full border-2 ${
+                    penColor === c ? "border-[var(--gold)]" : "border-transparent"
+                  }`}
+                  style={{
+                    backgroundColor: c,
+                    boxShadow: c === "#ffffff" ? "inset 0 0 0 1px #ddd" : undefined,
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          <div ref={modalAreaRef} className="flex min-h-0 flex-1 items-center justify-center">
+            <div
+              className="relative touch-none overflow-hidden rounded-2xl border border-black/10 shadow-xl"
+              style={{
+                width: modalScale > 0 ? STAGE_WIDTH * modalScale : "1px",
+                height: modalScale > 0 ? STAGE_HEIGHT * modalScale : "1px",
+                background: `linear-gradient(135deg, ${theme.bgFrom}, ${theme.bgTo})`,
+                visibility: modalScale > 0 ? "visible" : "hidden",
+              }}
+            >
+              {theme.lined && (
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    backgroundImage:
+                      "repeating-linear-gradient(to bottom, transparent 0, transparent 41px, rgba(0,0,0,0.08) 42px)",
+                    backgroundPosition: `0 ${90 * modalScale}px`,
+                    backgroundSize: `100% ${42 * modalScale}px`,
+                  }}
+                />
+              )}
+
+              {message.trim() && (
+                <div
+                  aria-hidden
+                  className="font-heading pointer-events-none absolute whitespace-pre-wrap opacity-70"
+                  style={{
+                    left: MESSAGE_AREA.x * modalScale,
+                    top: MESSAGE_AREA.y * modalScale,
+                    width: MESSAGE_AREA.width * modalScale,
+                    height: MESSAGE_AREA.height * modalScale,
+                    fontSize: MESSAGE_FONT_SIZE * modalScale,
+                    lineHeight: `${MESSAGE_LINE_HEIGHT * modalScale}px`,
+                    color: theme.ink,
+                  }}
+                >
+                  {message}
+                </div>
+              )}
+
+              {stickers.map((sticker) => (
+                <span
+                  key={sticker.id}
+                  aria-hidden
+                  className="pointer-events-none absolute select-none leading-none"
+                  style={{
+                    left: (sticker.x - sticker.size / 2) * modalScale,
+                    top: (sticker.y - sticker.size / 2) * modalScale,
+                    width: sticker.size * modalScale,
+                    height: sticker.size * modalScale,
+                    fontSize: sticker.size * 0.8 * modalScale,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {sticker.sticker}
+                </span>
+              ))}
+
+              <canvas
+                ref={modalCanvasRef}
+                width={STAGE_WIDTH}
+                height={STAGE_HEIGHT}
+                onPointerDown={handleModalPointerDown}
+                onPointerMove={handleModalPointerMove}
+                onPointerUp={handleModalPointerUp}
+                onPointerLeave={handleModalPointerUp}
+                onPointerCancel={handleModalPointerUp}
+                className="absolute left-0 top-0 h-full w-full"
+                style={{ touchAction: "none" }}
+              />
+            </div>
+          </div>
+
+          <p className="pt-3 text-center text-xs text-[var(--snow)]/60">
+            {drawTool === "pen"
+              ? "손가락으로 그어서 그려보세요"
+              : "지우고 싶은 부분을 손가락으로 문질러보세요"}
+          </p>
+        </div>
+      )}
 
       {(clientError || state.status === "error") && (
         <p className="rounded-lg bg-white/90 px-3 py-2 text-sm text-[var(--holly)]">
@@ -605,7 +763,6 @@ export default function LetterPaperEditor({
 function DraggableSticker({
   item,
   scaleRectOf,
-  mode,
   selected,
   onSelect,
   onChange,
@@ -613,7 +770,6 @@ function DraggableSticker({
 }: {
   item: StickerItem;
   scaleRectOf: React.RefObject<HTMLDivElement | null>;
-  mode: "select" | "pen" | "eraser";
   selected: boolean;
   onSelect: () => void;
   onChange: (patch: Partial<StickerItem>) => void;
@@ -636,7 +792,6 @@ function DraggableSticker({
   }
 
   function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (mode !== "select") return;
     e.preventDefault();
     onSelect();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -699,7 +854,6 @@ function DraggableSticker({
         height: item.size,
         fontSize: item.size * 0.8,
         touchAction: "none",
-        pointerEvents: mode === "select" ? "auto" : "none",
         outline: selected ? "2px dashed var(--holly)" : undefined,
       }}
       onPointerDown={handlePointerDown}
