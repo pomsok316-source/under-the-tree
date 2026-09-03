@@ -3,7 +3,7 @@
 import { useState } from "react";
 import DecoratedTree from "./DecoratedTree";
 import GiftBox from "./GiftBox";
-import { DEFAULT_THEME_ID, type Letter, type Ornament } from "@/lib/letterbox";
+import { DEFAULT_THEME_ID, getTheme, type Letter, type Ornament } from "@/lib/letterbox";
 
 function pseudoRandom(seed: number): number {
   const x = Math.sin(seed) * 10000;
@@ -75,64 +75,152 @@ export default function GiftTreeScene({
         {interactive && count > 0 ? " · 눌러서 열어보세요" : ""}
       </p>
 
-      {interactive && openLetter && lettersLocked && (
+      {interactive && openLetter && (
+        <LetterOpenModal
+          key={openLetter.id}
+          letter={openLetter}
+          locked={lettersLocked}
+          unlockHint={unlockHint}
+          onClose={() => setOpenIndex(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function LetterOpenModal({
+  letter,
+  locked,
+  unlockHint,
+  onClose,
+}: {
+  letter: Letter;
+  locked: boolean;
+  unlockHint?: string;
+  onClose: () => void;
+}) {
+  const [stage, setStage] = useState<"closed" | "opening" | "open">("closed");
+  const [shaking, setShaking] = useState(false);
+  const theme = getTheme(letter.themeId);
+
+  function handleEnvelopeTap() {
+    if (locked) {
+      setShaking(true);
+      setTimeout(() => setShaking(false), 450);
+      return;
+    }
+    if (stage !== "closed") return;
+    setStage("opening");
+    setTimeout(() => setStage("open"), 550);
+  }
+
+  if (stage === "open") {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
+        onClick={onClose}
+      >
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
-          onClick={() => setOpenIndex(null)}
+          className="animate-letter-rise max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
         >
-          <div
-            className="animate-modal-pop w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-4xl">🔒</p>
-            <p className="font-heading mt-2 text-xl text-[var(--pine-dark)]">
-              아직 열어볼 수 없어요
-            </p>
-            <p className="mt-1 text-sm text-[var(--pine-dark)]/70">
-              {unlockHint ?? "크리스마스 당일 자정(00:00)에 열어볼 수 있어요."}
-            </p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- base64 data URL, not an optimizable remote/static image */}
+          <img
+            src={letter.imageDataUrl}
+            alt={letter.previewText || `${letter.senderName}님의 편지`}
+            className="w-full"
+          />
+          <div className="flex items-center justify-between px-5 py-3 text-[var(--pine-dark)]">
+            <div>
+              <p className="font-heading text-lg">{letter.senderName}</p>
+              <p className="text-xs opacity-60">{letter.createdAt}</p>
+            </div>
             <button
               type="button"
-              onClick={() => setOpenIndex(null)}
-              className="mt-4 rounded-full bg-[var(--pine-dark)] px-4 py-1.5 text-sm text-white"
+              onClick={onClose}
+              className="rounded-full bg-[var(--pine-dark)] px-3 py-1.5 text-sm text-white"
             >
               닫기
             </button>
           </div>
         </div>
-      )}
+      </div>
+    );
+  }
 
-      {interactive && openLetter && !lettersLocked && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
-          onClick={() => setOpenIndex(null)}
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
+      onClick={onClose}
+    >
+      <div
+        className="flex w-full max-w-sm flex-col items-center gap-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={handleEnvelopeTap}
+          aria-label={locked ? "아직 열 수 없는 편지" : "편지 봉투 열기"}
+          className={`relative aspect-[3/2] w-full max-w-[280px] overflow-visible rounded-xl shadow-2xl [perspective:900px] ${
+            stage === "closed" && !locked ? "animate-envelope-peek" : ""
+          } ${shaking ? "animate-envelope-shake" : ""}`}
         >
+          {/* 봉투 몸체 */}
           <div
-            className="animate-modal-pop max-h-[85dvh] w-full max-w-sm overflow-y-auto rounded-2xl bg-white shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+            className="absolute inset-0 overflow-hidden rounded-xl"
+            style={{
+              background: `linear-gradient(160deg, ${theme.bgFrom}, ${theme.bgTo})`,
+            }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- base64 data URL, not an optimizable remote/static image */}
-            <img
-              src={openLetter.imageDataUrl}
-              alt={openLetter.previewText || `${openLetter.senderName}님의 편지`}
-              className="w-full"
+            <div
+              className="absolute inset-x-0 bottom-0 top-[38%]"
+              style={{
+                clipPath: "polygon(0 0, 50% 62%, 100% 0, 100% 100%, 0 100%)",
+                background: "rgba(0,0,0,0.1)",
+              }}
             />
-            <div className="flex items-center justify-between px-5 py-3 text-[var(--pine-dark)]">
-              <div>
-                <p className="font-heading text-lg">{openLetter.senderName}</p>
-                <p className="text-xs opacity-60">{openLetter.createdAt}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setOpenIndex(null)}
-                className="rounded-full bg-[var(--pine-dark)] px-3 py-1.5 text-sm text-white"
-              >
-                닫기
-              </button>
-            </div>
           </div>
+
+          {/* 봉투 뚜껑 (열리면 뒤로 접힌다) */}
+          <div
+            className={`absolute inset-x-0 top-0 h-[55%] origin-top ${
+              stage === "opening" ? "animate-envelope-flap-open" : ""
+            }`}
+            style={{
+              clipPath: "polygon(0 0, 100% 0, 50% 100%)",
+              background: `linear-gradient(200deg, ${theme.bgTo}, ${theme.bgFrom})`,
+              backfaceVisibility: "hidden",
+            }}
+          />
+
+          {/* 왁스 씰 */}
+          <div
+            className="absolute left-1/2 top-[38%] flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-lg shadow-md"
+            style={{ background: "var(--gold)" }}
+          >
+            {locked ? "🔒" : "✉️"}
+          </div>
+        </button>
+
+        <div className="text-center">
+          <p className="font-heading text-xl text-[var(--snow)]">
+            {letter.senderName || "이름 모를 산타"}님이 보낸 편지
+          </p>
+          <p className="mt-1 text-sm text-[var(--snow)]/70">
+            {locked
+              ? (unlockHint ?? "크리스마스 당일 자정(00:00)에 열어볼 수 있어요.")
+              : "톡, 눌러서 열어보세요"}
+          </p>
         </div>
-      )}
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="text-sm text-[var(--snow)]/50 underline underline-offset-4"
+        >
+          닫기
+        </button>
+      </div>
     </div>
   );
 }
