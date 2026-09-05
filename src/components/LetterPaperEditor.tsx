@@ -51,6 +51,56 @@ function newId() {
   return Math.random().toString(36).slice(2, 10);
 }
 
+// 캔버스에 종이 질감(섬유 알갱이 + 가장자리 비네트)을 얹어, 저장되는
+// 편지 이미지도 화면 미리보기와 마찬가지로 종이처럼 보이게 한다.
+function drawPaperTexture(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number
+) {
+  const tileSize = 140;
+  const tile = document.createElement("canvas");
+  tile.width = tileSize;
+  tile.height = tileSize;
+  const tileCtx = tile.getContext("2d");
+  if (tileCtx) {
+    const imageData = tileCtx.createImageData(tileSize, tileSize);
+    for (let i = 0; i < imageData.data.length; i += 4) {
+      const gray = 210 + Math.floor(Math.random() * 45);
+      imageData.data[i] = gray;
+      imageData.data[i + 1] = gray;
+      imageData.data[i + 2] = gray;
+      imageData.data[i + 3] = 255;
+    }
+    tileCtx.putImageData(imageData, 0, 0);
+    const pattern = ctx.createPattern(tile, "repeat");
+    if (pattern) {
+      ctx.save();
+      ctx.globalCompositeOperation = "multiply";
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
+  }
+
+  const vignette = ctx.createRadialGradient(
+    width / 2,
+    height / 2,
+    height * 0.35,
+    width / 2,
+    height / 2,
+    height * 0.75
+  );
+  vignette.addColorStop(0, "rgba(0,0,0,0)");
+  vignette.addColorStop(1, "rgba(0,0,0,0.1)");
+  ctx.save();
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
 function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -318,6 +368,8 @@ export default function LetterPaperEditor({
         }
       }
 
+      drawPaperTexture(ctx, STAGE_WIDTH, STAGE_HEIGHT);
+
       if (inkRef.current) {
         ctx.drawImage(inkRef.current, 0, 0);
       }
@@ -543,6 +595,8 @@ export default function LetterPaperEditor({
             />
           )}
 
+          <div aria-hidden className="paper-texture" />
+
           <canvas
             ref={canvasRef}
             width={STAGE_WIDTH}
@@ -672,6 +726,8 @@ export default function LetterPaperEditor({
                   }}
                 />
               )}
+
+              <div aria-hidden className="paper-texture" />
 
               {message.trim() && (
                 <div

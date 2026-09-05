@@ -195,10 +195,30 @@ function LetterOpenModal({
 
           {/* 왁스 씰 */}
           <div
-            className="absolute left-1/2 top-[38%] flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-lg shadow-md"
-            style={{ background: "var(--gold)" }}
+            className="absolute left-1/2 top-[38%] flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
+            style={{
+              background:
+                "radial-gradient(circle at 32% 26%, #f6e2a1, var(--gold) 55%, #a9782c 100%)",
+              boxShadow:
+                "inset 0 2px 3px rgba(255,255,255,0.55), inset 0 -3px 5px rgba(0,0,0,0.35), 0 3px 6px rgba(0,0,0,0.35)",
+            }}
           >
-            {locked ? "🔒" : "✉️"}
+            <svg
+              viewBox="0 0 24 24"
+              width="19"
+              height="19"
+              aria-hidden
+              fill="rgba(90,58,10,0.55)"
+              stroke="rgba(90,58,10,0.55)"
+              strokeWidth="1.1"
+              strokeLinejoin="round"
+            >
+              <path d="M12 4c2.6 2 3.6 5 2.7 8.4-2.4.5-4.9-.2-6.3-2.3C6.9 7.6 8.7 5.2 12 4Z" />
+              <path d="M12 4c-2.6 2-3.6 5-2.7 8.4 2.4.5 4.9-.2 6.3-2.3C17.1 7.6 15.3 5.2 12 4Z" />
+              <circle cx="12" cy="16" r="1.5" stroke="none" />
+              <circle cx="9.4" cy="17.8" r="1.15" stroke="none" />
+              <circle cx="14.6" cy="17.8" r="1.15" stroke="none" />
+            </svg>
           </div>
         </button>
 
