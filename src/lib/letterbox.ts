@@ -26,6 +26,22 @@ export type Letter = {
   createdAt: string | null;
 };
 
+// 장식은 여러 페이지(꾸미기 화면, 내 트리 관리 화면, 공개 트리 화면, SNS 공유 카드)에서
+// 각각 따로 데이터를 불러와 렌더링하는데, 그 순서가 제각각이면 "제일 나중에 단 장식이
+// 맨 앞"이라는 규칙이 페이지마다 다르게 보인다. 실제로 장식을 "단 시각"
+// (ornamentDecoratedAt) 기준으로 오래된 것 → 최신 것 순으로 정렬해서 반환하면,
+// 배열 뒤쪽(= 나중에 단 장식)이 항상 나중에 그려져 맨 앞에 보이도록 통일할 수 있다.
+export function sortOrnamentsByDecoratedAt(
+  items: { ornament: Ornament | null; ornamentDecoratedAtMs: number }[]
+): Ornament[] {
+  return items
+    .filter((item): item is { ornament: Ornament; ornamentDecoratedAtMs: number } =>
+      item.ornament !== null
+    )
+    .sort((a, b) => a.ornamentDecoratedAtMs - b.ornamentDecoratedAtMs)
+    .map((item) => item.ornament);
+}
+
 export const ORNAMENT_STICKER_FONT_SIZE: Record<OrnamentSize, string> = {
   sm: "1.25rem",
   md: "1.75rem",

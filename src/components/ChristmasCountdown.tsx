@@ -22,7 +22,7 @@ export default function ChristmasCountdown() {
   if (!countdown) return null;
 
   return (
-    <div className="sticky top-0 z-40 flex items-center justify-center gap-1.5 bg-[var(--pine-dark)]/90 px-3 py-1.5 text-center text-sm font-semibold text-[var(--snow)] shadow-md backdrop-blur-sm">
+    <div className="sticky top-0 z-40 flex items-center justify-center gap-1.5 bg-[var(--night-sky-dark)]/90 px-3 py-1.5 text-center text-sm font-semibold text-[var(--snow)] shadow-md backdrop-blur-sm">
       {countdown.unlocked ? (
         <span>🎄 크리스마스가 됐어요! 편지를 열어보세요</span>
       ) : countdown.days > 0 ? (

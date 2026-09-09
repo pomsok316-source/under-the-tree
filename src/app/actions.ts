@@ -16,6 +16,7 @@ import {
   SENDER_NAME_MAX_LENGTH,
   SLUG_ALPHABET,
   SLUG_LENGTH,
+  sortOrnamentsByDecoratedAt,
   STICKERS,
   TOKEN_ALPHABET,
   TOKEN_LENGTH,
@@ -143,14 +144,22 @@ export async function sendLetterAction(
   const lettersSnap = await boxRef
     .collection("letters")
     .orderBy("createdAt", "asc")
-    .select("themeId", "ornament")
+    .select("themeId", "ornament", "ornamentDecoratedAt")
     .get();
   const themeIds = lettersSnap.docs.map(
     (doc) => (doc.data().themeId as string | undefined) ?? DEFAULT_THEME_ID
   );
-  const ornaments = lettersSnap.docs
-    .map((doc) => (doc.data().ornament as Ornament | undefined) ?? null)
-    .filter((o): o is Ornament => o !== null);
+  const ornaments = sortOrnamentsByDecoratedAt(
+    lettersSnap.docs.map((doc) => ({
+      ornament: (doc.data().ornament as Ornament | undefined) ?? null,
+      ornamentDecoratedAtMs:
+        (
+          doc.data().ornamentDecoratedAt as
+            | FirebaseFirestore.Timestamp
+            | undefined
+        )?.toMillis() ?? 0,
+    }))
+  );
 
   return {
     status: "success",
@@ -222,7 +231,10 @@ export async function decorateTreeAction(
     return { status: "error", error: "잘못된 요청입니다." };
   }
 
-  await letterRef.update({ ornament });
+  await letterRef.update({
+    ornament,
+    ornamentDecoratedAt: FieldValue.serverTimestamp(),
+  });
 
   return { status: "success" };
 }

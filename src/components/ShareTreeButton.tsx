@@ -37,7 +37,7 @@ export default function ShareTreeButton({
 
       const blob = await (await fetch(dataUrl)).blob();
       const file = new File([blob], filename, { type: "image/png" });
-      const shareText = `🎄 내 트리에 선물이 ${count}개 쌓였어요! 너도 편지 보내줄래?`;
+      const shareText = `내 트리에 선물이 ${count}개 쌓였어요! 너도 편지 보내줄래?`;
 
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({
@@ -77,7 +77,7 @@ export default function ShareTreeButton({
           ? "이미지 만드는 중..."
           : status === "error"
             ? "공유에 실패했어요, 다시 시도해주세요"
-            : "📸 내 트리 SNS에 자랑하기"}
+            : "내 트리 SNS에 자랑하기"}
       </button>
 
       {/* 캡처 전용 카드. 화면 밖으로 밀어내 실제로는 보이지 않지만

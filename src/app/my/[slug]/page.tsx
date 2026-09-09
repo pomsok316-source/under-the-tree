@@ -4,7 +4,7 @@ import { getDb } from "@/lib/firebaseAdmin";
 import CopyableLink from "@/components/CopyableLink";
 import GiftTreeScene from "@/components/GiftTreeScene";
 import ShareTreeButton from "@/components/ShareTreeButton";
-import type { Letter } from "@/lib/letterbox";
+import { sortOrnamentsByDecoratedAt, type Letter, type Ornament } from "@/lib/letterbox";
 import { getChristmasCountdown, isLetterUnlocked } from "@/lib/christmas";
 
 function formatDate(value: unknown): string {
@@ -42,8 +42,7 @@ export default async function ManageLetterboxPage({
   if (!token || token !== box.token) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center px-6 py-16 text-center">
-        <p className="text-4xl">🔒</p>
-        <h1 className="font-heading mt-3 text-3xl text-[var(--snow)]">
+        <h1 className="font-heading text-3xl text-[var(--snow)]">
           이 편지함의 주인만 볼 수 있어요
         </h1>
         <p className="mt-2 text-[var(--snow)]/70">
@@ -82,9 +81,19 @@ export default async function ManageLetterboxPage({
   });
 
   const themeIds = letters.map((letter) => letter.themeId);
-  const ornaments = letters
-    .map((letter) => letter.ornament)
-    .filter((o): o is NonNullable<typeof o> => o !== null);
+  // 장식은 편지가 도착한 순서가 아니라, 실제로 트리에 "단" 시각 순으로 쌓아야
+  // 나중에 단 장식이 항상 앞에 보인다 (다른 페이지들과 순서를 통일하기 위함).
+  const ornaments = sortOrnamentsByDecoratedAt(
+    lettersSnap.docs.map((doc) => ({
+      ornament: (doc.data().ornament as Ornament | undefined) ?? null,
+      ornamentDecoratedAtMs:
+        (
+          doc.data().ornamentDecoratedAt as
+            | FirebaseFirestore.Timestamp
+            | undefined
+        )?.toMillis() ?? 0,
+    }))
+  );
 
   const { days, hours, minutes } = getChristmasCountdown();
   const unlockHint = unlocked
@@ -101,8 +110,7 @@ export default async function ManageLetterboxPage({
   return (
     <main className="mx-auto min-h-dvh max-w-lg px-6 py-16">
       <div className="text-center">
-        <p className="text-4xl">🎁</p>
-        <h1 className="font-heading mt-3 text-4xl text-[var(--snow)]">
+        <h1 className="font-heading text-4xl text-[var(--snow)]">
           {box.name}님의 트리 밑
         </h1>
         <p className="mt-2 text-[var(--snow)]/70">
@@ -112,7 +120,7 @@ export default async function ManageLetterboxPage({
         </p>
         {letters.length > 0 && !unlocked && (
           <p className="mt-1 whitespace-pre-line text-sm text-[var(--gold)]">
-            🔒 {unlockHint}
+            {unlockHint}
           </p>
         )}
       </div>

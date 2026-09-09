@@ -62,7 +62,7 @@ const TreeShareCard = forwardRef<
       }}
     >
       <p className="relative z-10 font-heading text-2xl text-[var(--snow)]">
-        🎄 {name}님의 트리
+        {name}님의 트리
       </p>
 
       <div className="relative mt-2 w-full">
@@ -87,11 +87,11 @@ const TreeShareCard = forwardRef<
       </div>
 
       <p className="relative z-10 mt-3 text-sm text-[var(--snow)]/80">
-        선물 {count}개가 트리 밑에 쌓였어요 🎁
+        선물 {count}개가 트리 밑에 쌓였어요
       </p>
 
       <p className="relative z-10 mt-5 text-xs tracking-wide text-[var(--gold)]">
-        🎄 트리밑에 · christmas-letters
+        트리밑에 · christmas-letters
       </p>
     </div>
   );

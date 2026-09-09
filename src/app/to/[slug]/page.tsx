@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getDb } from "@/lib/firebaseAdmin";
 import GiftTreeScene from "@/components/GiftTreeScene";
-import { DEFAULT_THEME_ID, type Ornament } from "@/lib/letterbox";
+import { DEFAULT_THEME_ID, sortOrnamentsByDecoratedAt, type Ornament } from "@/lib/letterbox";
 
 export default async function LetterboxLandingPage({
   params,
@@ -21,14 +21,22 @@ export default async function LetterboxLandingPage({
 
   const lettersSnap = await boxRef
     .collection("letters")
-    .select("themeId", "ornament")
+    .select("themeId", "ornament", "ornamentDecoratedAt")
     .get();
   const themeIds = lettersSnap.docs.map(
     (doc) => (doc.data().themeId as string | undefined) ?? DEFAULT_THEME_ID
   );
-  const ornaments = lettersSnap.docs
-    .map((doc) => (doc.data().ornament as Ornament | undefined) ?? null)
-    .filter((o): o is Ornament => o !== null);
+  const ornaments = sortOrnamentsByDecoratedAt(
+    lettersSnap.docs.map((doc) => ({
+      ornament: (doc.data().ornament as Ornament | undefined) ?? null,
+      ornamentDecoratedAtMs:
+        (
+          doc.data().ornamentDecoratedAt as
+            | FirebaseFirestore.Timestamp
+            | undefined
+        )?.toMillis() ?? 0,
+    }))
+  );
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col items-center px-4 py-10 sm:px-6">
