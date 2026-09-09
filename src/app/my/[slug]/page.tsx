@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getDb } from "@/lib/firebaseAdmin";
 import CopyableLink from "@/components/CopyableLink";
 import GiftTreeScene from "@/components/GiftTreeScene";
+import ShareTreeButton from "@/components/ShareTreeButton";
 import type { Letter } from "@/lib/letterbox";
 import { getChristmasCountdown, isLetterUnlocked } from "@/lib/christmas";
 
@@ -80,6 +81,11 @@ export default async function ManageLetterboxPage({
     };
   });
 
+  const themeIds = letters.map((letter) => letter.themeId);
+  const ornaments = letters
+    .map((letter) => letter.ornament)
+    .filter((o): o is NonNullable<typeof o> => o !== null);
+
   const { days, hours, minutes } = getChristmasCountdown();
   const unlockHint = unlocked
     ? undefined
@@ -116,15 +122,23 @@ export default async function ManageLetterboxPage({
       <div className="mt-8">
         <GiftTreeScene
           count={letters.length}
-          themeIds={letters.map((letter) => letter.themeId)}
-          ornaments={letters
-            .map((letter) => letter.ornament)
-            .filter((o): o is NonNullable<typeof o> => o !== null)}
+          themeIds={themeIds}
+          ornaments={ornaments}
           letters={letters}
           interactive
           emptyHint="아직 도착한 선물이 없어요. 링크를 친구에게 공유해보세요!"
           lettersLocked={!unlocked}
           unlockHint={unlockHint}
+        />
+      </div>
+
+      <div className="mt-6">
+        <ShareTreeButton
+          name={box.name}
+          count={letters.length}
+          themeIds={themeIds}
+          ornaments={ornaments}
+          shareUrl={writeLink}
         />
       </div>
     </main>

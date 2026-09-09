@@ -26,10 +26,24 @@ export function getChristmasCountdown(now: Date = new Date()): ChristmasCountdow
   const unlocked = diffMs <= 0;
   const totalSeconds = Math.max(0, Math.floor(diffMs / 1000));
 
+  // D-day 숫자는 "오늘 자정(KST)부터 크리스마스까지 남은 날짜 수"로 고정한다.
+  // 남은 실제 시간(diffMs)을 그대로 86400으로 나누면 자정을 지나자마자 하루치가
+  // 뚝 떨어져, 같은 날인데도 시간이 지날수록 D-day가 줄어드는 것처럼 보이는
+  // 버그가 있었다 (예: 자정엔 D-99인데 낮엔 D-98로 표시).
+  const kst = toKstDate(now);
+  const todayKstMidnight = new Date(
+    Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate(), 0, 0, 0) -
+      KST_OFFSET_MS
+  );
+  const days = Math.max(
+    0,
+    Math.round((unlockAt.getTime() - todayKstMidnight.getTime()) / 86400000)
+  );
+
   return {
     unlocked,
     unlockAt,
-    days: Math.floor(totalSeconds / 86400),
+    days,
     hours: Math.floor((totalSeconds % 86400) / 3600),
     minutes: Math.floor((totalSeconds % 3600) / 60),
     seconds: totalSeconds % 60,

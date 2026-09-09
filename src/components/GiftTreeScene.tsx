@@ -3,12 +3,8 @@
 import { useState } from "react";
 import DecoratedTree from "./DecoratedTree";
 import GiftBox from "./GiftBox";
-import { DEFAULT_THEME_ID, getTheme, type Letter, type Ornament } from "@/lib/letterbox";
-
-function pseudoRandom(seed: number): number {
-  const x = Math.sin(seed) * 10000;
-  return x - Math.floor(x);
-}
+import { getTheme, type Letter, type Ornament } from "@/lib/letterbox";
+import { buildGiftBoxLayout } from "@/lib/giftBoxLayout";
 
 export default function GiftTreeScene({
   count,
@@ -36,11 +32,7 @@ export default function GiftTreeScene({
   const openLetter =
     interactive && openIndex !== null ? letters?.[openIndex] : undefined;
 
-  const boxes = Array.from({ length: count }, (_, i) => ({
-    themeId: themeIds[i] ?? DEFAULT_THEME_ID,
-    rotation: Math.round(pseudoRandom(i * 17.31 + 3) * 16 - 8),
-    lift: Math.round(pseudoRandom(i * 44.7 + 9) * 6),
-  }));
+  const boxes = buildGiftBoxLayout(count, themeIds);
 
   return (
     <div className="flex flex-col items-center">
