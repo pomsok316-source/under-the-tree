@@ -7,6 +7,12 @@
   --holly-dark: #8f1c21;
   --gold: #d9b45a;
   --snow: #fdf8ef;
+  /* 밤하늘 배경. 트리의 짙은 초록(--pine, --pine-dark)과 겹치지 않도록
+     일부러 초록이 아닌 남색 계열로 잡았다 — 안 그러면 트리 아랫부분이
+     배경에 파묻혀 안 보인다. */
+  --night-sky: #1a2452;
+  --night-sky-mid: #0e1530;
+  --night-sky-dark: #04060f;
 }
 
 @theme inline {
@@ -23,9 +29,9 @@ body {
   overscroll-behavior-y: none;
   background: radial-gradient(
       ellipse at top,
-      var(--pine) 0%,
-      var(--pine-dark) 55%,
-      #051a14 100%
+      var(--night-sky) 0%,
+      var(--night-sky-mid) 55%,
+      var(--night-sky-dark) 100%
     )
     fixed;
   color: var(--snow);

@@ -90,8 +90,8 @@ export default async function ManageLetterboxPage({
   const unlockHint = unlocked
     ? undefined
     : days > 0
-      ? `크리스마스 당일 자정(00:00)에 열어볼 수 있어요. (D-${days})`
-      : `크리스마스 당일 자정(00:00)에 열어볼 수 있어요. (${hours}시간 ${minutes}분 남음)`;
+      ? `크리스마스 당일 자정(00:00)에 열어볼 수 있어요.\n(D-${days})`
+      : `크리스마스 당일 자정(00:00)에 열어볼 수 있어요.\n(${hours}시간 ${minutes}분 남음)`;
 
   const origin =
     process.env.NEXT_PUBLIC_SITE_URL ??
@@ -111,7 +111,9 @@ export default async function ManageLetterboxPage({
             : "아직 도착한 편지가 없어요"}
         </p>
         {letters.length > 0 && !unlocked && (
-          <p className="mt-1 text-sm text-[var(--gold)]">🔒 {unlockHint}</p>
+          <p className="mt-1 whitespace-pre-line text-sm text-[var(--gold)]">
+            🔒 {unlockHint}
+          </p>
         )}
       </div>
 

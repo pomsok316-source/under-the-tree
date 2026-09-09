@@ -218,7 +218,7 @@ function LetterOpenModal({
           <p className="font-heading text-xl text-[var(--snow)]">
             {letter.senderName || "이름 모를 산타"}님이 보낸 편지
           </p>
-          <p className="mt-1 text-sm text-[var(--snow)]/70">
+          <p className="mt-1 whitespace-pre-line text-sm text-[var(--snow)]/70">
             {locked
               ? (unlockHint ?? "크리스마스 당일 자정(00:00)에 열어볼 수 있어요.")
               : "톡, 눌러서 열어보세요"}
